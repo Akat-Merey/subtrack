@@ -1,0 +1,19 @@
+{
+  "name": "subtrack-crm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SubTrack CRM: passes, check-in and teacher payroll for a small dance studio (capstone MVP).",
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "setup": "npm run install:all && npm --prefix server run db:deploy && npm --prefix server run db:seed",
+    "dev": "concurrently -n api,web -c blue,yellow \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "test": "npm --prefix server test",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "lint": "npm --prefix client run lint && npm --prefix server run typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6"
+  }
+}

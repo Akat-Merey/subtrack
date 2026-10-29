@@ -1,0 +1,241 @@
+// SubTrack CRM database schema.
+// Change this file, then run `npm run db:migrate` to create a migration.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- people
+
+enum Role {
+  OWNER
+  ADMIN
+  TEACHER
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  phone        String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  teaching     ClassSession[] @relation("SessionTeacher")
+  payRates     PayRate[]
+  soldPasses   Pass[]         @relation("SoldBy")
+  checkIns     Visit[]        @relation("CheckedInBy")
+  freezes      Freeze[]
+  payrollLines PayrollLine[]
+}
+
+enum ClientSource {
+  INSTAGRAM
+  FRIEND
+  WALK_IN
+  WEBSITE
+  OTHER
+}
+
+model Client {
+  id            Int           @id @default(autoincrement())
+  fullName      String
+  phone         String        @unique
+  birthDate     DateTime?     @db.Date
+  source        ClientSource?
+  notes         String?
+  // true when the client first came for a trial lesson
+  cameForTrial  Boolean       @default(false)
+  // set when a trial client buys their first pass
+  convertedAt   DateTime?
+  followUpOn    DateTime?     @db.Date
+  createdAt     DateTime      @default(now())
+
+  passes Pass[]
+  visits Visit[]
+
+  @@index([fullName])
+}
+
+// ---------------------------------------------------------------- studio setup
+
+model Hall {
+  id       Int            @id @default(autoincrement())
+  name     String         @unique
+  sessions ClassSession[]
+}
+
+model ClassType {
+  id        Int            @id @default(autoincrement())
+  name      String         @unique
+  sessions  ClassSession[]
+  payRates  PayRate[]
+  passTypes PassType[]
+}
+
+// ---------------------------------------------------------------- passes
+
+enum PassKind {
+  SESSIONS  // a fixed number of lessons
+  UNLIMITED // any number of lessons within a period
+}
+
+enum PassStart {
+  ON_PURCHASE
+  ON_FIRST_VISIT
+}
+
+model PassType {
+  id              Int       @id @default(autoincrement())
+  name            String    @unique
+  kind            PassKind
+  price           Int       // tenge
+  sessions        Int?      // only for SESSIONS passes
+  validDays       Int
+  startRule       PassStart @default(ON_FIRST_VISIT)
+  maxVisitsPerDay Int?
+  freezesAllowed  Int       @default(0)
+  maxFreezeDays   Int       @default(0)
+  onSale          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+
+  // empty list = the pass covers every class type
+  classTypes ClassType[]
+  passes     Pass[]
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+}
+
+model Pass {
+  id            Int           @id @default(autoincrement())
+  clientId      Int
+  passTypeId    Int
+  soldById      Int
+  soldAt        DateTime      @default(now())
+  pricePaid     Int
+  paymentMethod PaymentMethod
+  // copied from the pass type at the moment of sale,
+  // so editing a pass type never changes passes already sold
+  kind          PassKind
+  sessionsTotal Int?
+  validDays     Int
+  startsOn      DateTime?     @db.Date // null until the first visit for ON_FIRST_VISIT passes
+  endsOn        DateTime?     @db.Date
+  sessionsUsed  Int           @default(0)
+
+  client   Client   @relation(fields: [clientId], references: [id])
+  passType PassType @relation(fields: [passTypeId], references: [id])
+  soldBy   User     @relation("SoldBy", fields: [soldById], references: [id])
+  visits   Visit[]
+  freezes  Freeze[]
+
+  @@index([clientId])
+}
+
+model Freeze {
+  id          Int      @id @default(autoincrement())
+  passId      Int
+  startsOn    DateTime @db.Date
+  endsOn      DateTime @db.Date
+  reason      String?
+  createdById Int
+  createdAt   DateTime @default(now())
+
+  pass      Pass @relation(fields: [passId], references: [id])
+  createdBy User @relation(fields: [createdById], references: [id])
+}
+
+// ---------------------------------------------------------------- schedule and attendance
+
+model ClassSession {
+  id          Int      @id @default(autoincrement())
+  classTypeId Int
+  teacherId   Int
+  hallId      Int
+  startsAt    DateTime
+  durationMin Int      @default(60)
+  capacity    Int
+
+  classType ClassType @relation(fields: [classTypeId], references: [id])
+  teacher   User      @relation("SessionTeacher", fields: [teacherId], references: [id])
+  hall      Hall      @relation(fields: [hallId], references: [id])
+  visits    Visit[]
+
+  @@index([startsAt])
+  @@index([teacherId, startsAt])
+}
+
+model Visit {
+  id            Int      @id @default(autoincrement())
+  clientId      Int
+  sessionId     Int
+  passId        Int?     // null for a trial lesson
+  isTrial       Boolean  @default(false)
+  checkedInAt   DateTime @default(now())
+  checkedInById Int
+
+  client      Client       @relation(fields: [clientId], references: [id])
+  session     ClassSession @relation(fields: [sessionId], references: [id])
+  pass        Pass?        @relation(fields: [passId], references: [id])
+  checkedInBy User         @relation("CheckedInBy", fields: [checkedInById], references: [id])
+
+  // a client can be checked in to a class only once
+  @@unique([clientId, sessionId])
+  @@index([passId])
+}
+
+// ---------------------------------------------------------------- pay
+
+enum PayRule {
+  PER_STUDENT
+  PER_CLASS
+}
+
+model PayRate {
+  id              Int     @id @default(autoincrement())
+  teacherId       Int
+  classTypeId     Int
+  rule            PayRule
+  amount          Int     // tenge
+  minimumPerClass Int?    // tenge, only used with PER_STUDENT
+
+  teacher   User      @relation(fields: [teacherId], references: [id])
+  classType ClassType @relation(fields: [classTypeId], references: [id])
+
+  @@unique([teacherId, classTypeId])
+}
+
+model PayrollRun {
+  id          Int           @id @default(autoincrement())
+  periodFrom  DateTime      @db.Date
+  periodTo    DateTime      @db.Date
+  total       Int
+  confirmedAt DateTime      @default(now())
+  lines       PayrollLine[]
+
+  @@unique([periodFrom, periodTo])
+}
+
+model PayrollLine {
+  id         Int @id @default(autoincrement())
+  runId      Int
+  teacherId  Int
+  classCount Int
+  students   Int
+  amount     Int
+
+  run     PayrollRun @relation(fields: [runId], references: [id])
+  teacher User       @relation(fields: [teacherId], references: [id])
+}

@@ -1,0 +1,25 @@
+# PostgreSQL for local development.
+# Start:  docker compose up -d      Stop:  docker compose down
+# Data is kept in the "pgdata" volume. To wipe it: docker compose down -v
+services:
+  db:
+    image: postgres:17
+    container_name: subtrack-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: subtrack
+      POSTGRES_PASSWORD: subtrack
+      POSTGRES_DB: subtrack
+      TZ: Asia/Almaty
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U subtrack -d subtrack"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

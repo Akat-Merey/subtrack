@@ -1,0 +1,126 @@
+# SubTrack CRM
+
+A web app for a small dance studio. It handles passes (subscriptions), check-in at the front desk and teacher pay. This is the MVP for the capstone project.
+
+| Part | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React Hook Form + Zod |
+| Backend | Node.js 24, Express 5, TypeScript, Zod |
+| Database | PostgreSQL 17 (Docker), Prisma ORM 7 with migrations |
+| Auth | JWT in an httpOnly cookie, bcrypt password hashes, three roles |
+| Tests | Vitest, Supertest |
+
+## Core features
+
+1. **Login with three roles.** Owner, administrator and teacher each get their own menu. The server checks the role on every request.
+2. **Clients and passes.**
+   - Client list with search and status filters.
+   - Client profile with pass and visit history.
+   - The owner creates pass types in the Pass Builder: number of sessions or unlimited, validity, start rule, freezes and allowed classes.
+   - Administrators sell passes and freeze them.
+3. **Check-in.**
+   - Find the client, choose today's class and confirm.
+   - One session is deducted inside a database transaction.
+   - Checks: frozen or expired passes, full classes, duplicate visits and daily limits.
+   - Trial visits are supported, and a check-in can be undone.
+4. **Payroll.**
+   - Teacher pay is calculated from attendance: per student (with an optional minimum) or a fixed amount per class.
+   - The owner confirms a finished month, which saves the totals.
+   - Teachers see their own pay.
+
+## Requirements
+
+- Node.js 24 LTS (with npm 11)
+- Docker Desktop (runs PostgreSQL), which must be **running**
+- Git (optional)
+
+## First run (Windows PowerShell; the same commands work on macOS and Linux)
+
+Run these from the project root folder (`subtrack-crm`).
+
+```powershell
+# 1. Start the database (first time downloads the postgres:17 image)
+docker compose up -d
+
+# 2. Create the server config from the example
+copy server\.env.example server\.env        # macOS/Linux: cp server/.env.example server/.env
+
+# 3. Install packages for root, server and client
+npm run install:all
+
+# 4. Create the tables (applies prisma/migrations) and fill them with demo data
+cd server
+npx prisma migrate dev
+npm run db:seed
+cd ..
+
+# 5. Start the API (port 4000) and the web app (port 5173) together
+npm run dev
+```
+
+Open http://localhost:5173 and log in. Every demo account uses the password `subtrack123`.
+
+| Role | Email |
+|---|---|
+| Owner | owner@subtrack.kz |
+| Administrator | admin@subtrack.kz |
+| Teacher | arman@subtrack.kz (also saule@, nurlan@, aliya@) |
+
+The demo data is built around **today's date**, so there are always classes today, passes ending soon, trial clients and a full previous month for payroll. Run `npm --prefix server run db:seed` at any time to reset it.
+
+## Everyday commands
+
+| Command (from the root) | What it does |
+|---|---|
+| `npm run dev` | Runs the API and the web app with live reload |
+| `npm test` | Runs the server unit and API tests |
+| `npm run build` | Builds the server (`server/dist`) and the client (`client/dist`) |
+| `npm run lint` | Lints the client and type-checks the server |
+| `npm run db:up` / `npm run db:down` | Starts or stops the PostgreSQL container |
+| `npm --prefix server run db:studio` | Opens Prisma Studio to browse the tables |
+| `npm --prefix server run db:seed` | Wipes the data and loads the demo data again |
+
+### Changing the database
+
+1. Edit `server/prisma/schema.prisma`.
+2. Run `cd server` and then `npx prisma migrate dev --name what_changed`.
+3. Prisma writes a new SQL migration in `server/prisma/migrations/` and applies it.
+
+## Project structure
+
+```
+subtrack-crm/
+├─ docker-compose.yml        PostgreSQL 17
+├─ package.json              root scripts (dev, test, build)
+├─ docs/PROJECT.md           project documentation
+├─ server/
+│  ├─ prisma/
+│  │  ├─ schema.prisma       data model
+│  │  ├─ migrations/         SQL migrations
+│  │  └─ seed.ts             demo data
+│  ├─ prisma.config.ts
+│  └─ src/
+│     ├─ index.ts, app.ts    Express app
+│     ├─ middleware/auth.ts  JWT cookie, role checks
+│     ├─ routes/             REST endpoints (/api/...)
+│     ├─ services/           business rules: pass status, check-in, payroll
+│     ├─ lib/                dates (studio time zone), validation, errors
+│     └─ tests/              Vitest + Supertest
+└─ client/
+   └─ src/
+      ├─ api/                fetch wrapper, response types
+      ├─ auth/               login state, protected routes
+      ├─ components/         layout, UI kit, punch strip, dialogs
+      ├─ pages/              one file per screen
+      └─ lib/                formatting, hooks
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `failed to connect to the docker API ... dockerDesktopLinuxEngine` | Docker Desktop is not running. Start it and wait for "Engine running". If it still fails, run `wsl --update` in an admin PowerShell and restart. |
+| `Can't reach database server at localhost:5432` | Run `docker compose up -d` and check `docker ps` shows `subtrack-db`. |
+| Port 5432 already in use | Another PostgreSQL is installed locally. Stop it, or change the port mapping to `"5433:5432"` and use port 5433 in `DATABASE_URL`. |
+| `Cannot find module '../generated/prisma/...'` | Run `npx prisma generate` in `server`. It also runs automatically after `npm install`. |
+| The page says "Cannot reach the server" | The API is not running. Use `npm run dev` from the root, not only inside `client`. |

@@ -1,0 +1,141 @@
+@import "@fontsource/onest/400.css";
+@import "@fontsource/onest/500.css";
+@import "@fontsource/onest/600.css";
+@import "@fontsource/onest/700.css";
+@import "@fontsource/unbounded/400.css";
+@import "@fontsource/unbounded/500.css";
+@import "tailwindcss";
+
+/*
+ * SubTrack design tokens.
+ * Saffron is used only for: the next lesson on a pass, the current time, the active menu item and Confirm visit.
+ */
+@theme {
+  --font-sans: "Onest", "Segoe UI", system-ui, sans-serif;
+  /* Unbounded has no Kazakh letters: use it only for titles, times and numbers, never for names. */
+  --font-display: "Unbounded", "Onest", sans-serif;
+
+  --color-chalk: #f1f2ee;
+  --color-paper: #ffffff;
+  --color-ink: #1f2a2e;
+  --color-ink-2: #2b393e;
+  --color-ink-3: #3a4a50;
+  --color-nav: #c3ccc8;
+  --color-muted: #566159;
+  --color-rule: #d6dad2;
+  --color-rule-2: #e7e9e3;
+  --color-field: #858f83;
+  --color-hover: #f7f8f4;
+
+  --color-saffron: #f2b705;
+  --color-saffron-edge: #c79600;
+  --color-saffron-deep: #7a5800;
+  --color-saffron-tint: #fdf3cc;
+
+  --color-ok: #1c6b43;
+  --color-ok-bg: #e1efe6;
+  --color-warn: #8f3e06;
+  --color-warn-bg: #fbe7d6;
+  --color-bad: #a2221b;
+  --color-bad-bg: #fae2df;
+  --color-ice: #255479;
+  --color-ice-bg: #e0ebf4;
+  --color-neutral: #4a5550;
+  --color-neutral-bg: #e7e9e3;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-chalk);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  nav[aria-label="Main"] :focus-visible {
+    outline-color: var(--color-saffron);
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 0;
+  }
+}
+
+@layer components {
+  /* Data tables: dense rows, sentence-case headers, numbers aligned right with the "num" class. */
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .tbl th {
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-muted);
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--color-rule);
+    white-space: nowrap;
+  }
+  .tbl td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--color-rule-2);
+    vertical-align: middle;
+  }
+  .tbl tbody tr:hover {
+    background: var(--color-hover);
+  }
+  .tbl .num {
+    text-align: right;
+  }
+  .tbl tfoot td {
+    border-top: 2px solid var(--color-ink);
+    border-bottom: 0;
+    font-weight: 700;
+  }
+
+  /* Form controls */
+  .control {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    border: 1px solid var(--color-field);
+    border-radius: 4px;
+    background: var(--color-paper);
+    font: inherit;
+    color: var(--color-ink);
+  }
+  textarea.control {
+    height: 84px;
+    padding: 10px 12px;
+    resize: vertical;
+  }
+  .control[aria-invalid="true"] {
+    border-color: var(--color-bad);
+  }
+  .control:disabled {
+    background: var(--color-chalk);
+    color: var(--color-muted);
+  }
+
+  .link {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--color-saffron);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}

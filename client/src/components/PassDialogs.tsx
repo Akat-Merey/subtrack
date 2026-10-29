@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRefreshPasses } from "../lib/queries.ts";
+import { api } from "../api/client.ts";
+import type { Pass, PassType, PaymentMethod } from "../api/types.ts";
+import { addDays, daysBetween, formatDay, formatMoney, PAYMENT_LABEL, todayInStudio } from "../lib/format.ts";
+import { Button, Dialog, ErrorNotice, Field, Loading, Notice } from "./ui.tsx";
+
+function passTypeSummary(t: PassType): string {
+  const what = t.kind === "SESSIONS" ? `${t.sessions} sessions` : "Unlimited";
+  const start = t.startRule === "ON_FIRST_VISIT" ? "starts on first visit" : "starts today";
+  return `${what} · ${t.validDays} days · ${start}`;
+}
+
+export function SellPassDialog({
+  clientId,
+  clientName,
+  onClose,
+  onSold,
+}: {
+  clientId: number;
+  clientName: string;
+  onClose: () => void;
+  onSold?: (pass: Pass) => void;
+}) {
+  const refresh = useRefreshPasses();
+  const types = useQuery({ queryKey: ["pass-types"], queryFn: () => api<{ passTypes: PassType[] }>("/pass-types") });
+  const onSale = types.data?.passTypes.filter((t) => t.onSale) ?? [];
+  const [typeId, setTypeId] = useState<number | null>(null);
+  const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const chosen = onSale.find((t) => t.id === typeId) ?? null;
+
+  const sell = useMutation({
+    mutationFn: () => api<{ pass: Pass }>("/passes", { method: "POST", body: { clientId, passTypeId: typeId, paymentMethod: method } }),
+    onSuccess: async ({ pass }) => {
+      await refresh();
+      onSold?.(pass);
+      onClose();
+    },
+  });
+
+  return (
+    <Dialog title="Sell a pass" onClose={onClose} width={600}>
+      <p className="m-0 text-sm text-muted">
+        For <strong className="text-ink">{clientName}</strong>
+      </p>
+      {types.isLoading && <Loading />}
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="mb-2 text-[13px] font-medium">Pass</legend>
+        {onSale.map((t) => (
+          <label
+            key={t.id}
+            className={`flex cursor-pointer items-center gap-3 rounded border px-3.5 py-3 ${typeId === t.id ? "border-ink bg-saffron-tint" : "border-rule hover:bg-hover"}`}
+          >
+            <input type="radio" name="passType" className="accent-ink" checked={typeId === t.id} onChange={() => setTypeId(t.id)} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-semibold">{t.name}</span>
+              <span className="text-xs text-muted">{passTypeSummary(t)}</span>
+            </span>
+            <span className="text-sm font-semibold whitespace-nowrap">{formatMoney(t.price)}</span>
+          </label>
+        ))}
+      </fieldset>
+
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="mb-2 text-[13px] font-medium">Payment</legend>
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((m) => (
+            <label key={m} className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm ${method === m ? "border-ink bg-saffron-tint" : "border-rule"}`}>
+              <input type="radio" name="method" className="accent-ink" checked={method === m} onChange={() => setMethod(m)} />
+              {PAYMENT_LABEL[m]}
+            </label>
+          ))}
+        </div>
+        <span className="text-xs text-muted">The MVP records the payment method only; no money is processed.</span>
+      </fieldset>
+
+      <ErrorNotice error={sell.error} />
+      <div className="flex justify-end gap-2.5">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="primary" disabled={!chosen || sell.isPending} onClick={() => sell.mutate()}>
+          {chosen ? `Sell for ${formatMoney(chosen.price)}` : "Choose a pass"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function FreezeDialog({ pass, onClose }: { pass: Pass; onClose: () => void }) {
+  const refresh = useRefreshPasses();
+  const today = todayInStudio();
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(addDays(today, Math.max(0, Math.min(6, pass.maxFreezeDays - 1))));
+  const [reason, setReason] = useState("");
+  const days = from && to && to >= from ? daysBetween(from, to) + 1 : 0;
+
+  const freeze = useMutation({
+    mutationFn: () => api(`/passes/${pass.id}/freeze`, { method: "POST", body: { from, to, reason: reason || undefined } }),
+    onSuccess: async () => {
+      await refresh();
+      onClose();
+    },
+  });
+
+  return (
+    <Dialog title="Freeze pass" onClose={onClose}>
+      <Notice kind="info" title={`${pass.name}: ${pass.freezesLeft} freeze${pass.freezesLeft === 1 ? "" : "s"} left, up to ${pass.maxFreezeDays} days each`}>
+        The end date moves forward by the number of frozen days.
+      </Notice>
+      <div className="flex flex-wrap gap-3">
+        <Field label="From">{(id) => <input id={id} type="date" className="control" min={today} value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
+        <Field label="To">{(id) => <input id={id} type="date" className="control" min={from} value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
+      </div>
+      <Field label="Reason (optional)">
+        {(id) => <input id={id} className="control" value={reason} maxLength={120} placeholder="Illness, trip…" onChange={(e) => setReason(e.target.value)} />}
+      </Field>
+      {days > 0 && pass.endsOn && (
+        <p className="m-0 text-sm">
+          {days} day{days === 1 ? "" : "s"} · new end date <strong>{formatDay(addDays(pass.endsOn, days))}</strong>
+        </p>
+      )}
+      <ErrorNotice error={freeze.error} />
+      <div className="flex justify-end gap-2.5">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="primary" disabled={!days || freeze.isPending} onClick={() => freeze.mutate()}>
+          Freeze for {days} day{days === 1 ? "" : "s"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
