@@ -127,6 +127,30 @@ Calculation rules:
   - the class page lists the students who came.
 - **Staff:** the owner adds administrators and teachers and sets pay rates.
 
+### 4.6 Inbox (CRM chats)
+
+- One list of chats from Telegram, WhatsApp and Instagram; filters (unread, open leads, mine), search, channel filter; unread badge in the menu.
+- Lead status for each chat: New → In progress → Trial booked → Bought a pass / Lost. Replying to a new chat moves it to In progress and assigns it to the person who replied.
+- Linking: automatic by phone number; otherwise "Create client" (source = messenger, optional trial) or "Link existing".
+- The chat header shows the linked client's current pass (punch strip, days or sessions left).
+- Templates: pass reminder built from the pass, price list from the pass types on sale, trial invite.
+- **Channels.** Telegram is connected through the Bot API with long polling (`TELEGRAM_BOT_TOKEN`). WhatsApp Business API and Instagram messaging need a Meta business account, so they are adapters that save replies with the status "not connected". A clearly labelled demo action simulates an incoming message. Adding a real channel means writing one adapter (`status`, `send`) and calling `receiveIncoming` for incoming messages.
+
+### 4.7 Tasks for administrators
+
+- The owner creates tasks: title, assignee, due date, optional numeric target and notes; edits, deletes and filters by person.
+- Administrators see only their own tasks, change progress and mark them done. Reaching the target closes the task. Overdue tasks are marked.
+- "Who to contact today" reuses the dashboard's attention rules (pass ending soon, expired in the last 30 days, trial without a pass) and adds call and WhatsApp links.
+
+### 4.8 Marketing analytics (owner only)
+
+- Period: this month, last month, last 90 days.
+- By source: new clients (cards created in the period), how many bought a pass, conversion, sales in the period, ad spend, cost per client and per paying client.
+- Funnel: new clients → came for a trial → bought a pass after the trial.
+- Chats by messenger: new chats, open, bought, lost.
+- Sales by staff member and six months of pass sales split into first passes and renewals.
+- Ad spend is entered per month and source. It is monthly, so a period that covers part of a month counts that whole month's spend.
+
 ## 5. Technologies
 
 | Layer | Technology | Why |
@@ -153,17 +177,21 @@ Calculation rules:
 - `Visit`, unique per client and class.
 - `PayRate`, unique per teacher and class type.
 - `PayrollRun` and `PayrollLine`.
+- `Task` (assignee, creator, due date, target, progress, status).
+- `Conversation` (channel + external id, unique; optional client; lead status; assignee; unread) and `Message` (direction, delivery status).
+- `AdSpend`, unique per month and source.
 
 Dates that represent studio days are stored as `DATE`. "Today" is always computed in the studio's time zone (Asia/Almaty), not the server's.
 
 ## 6. Testing
 
-- **Automated:** `npm test` runs 32 tests, all passing:
+- **Automated:** `npm test` runs 41 tests, all passing:
   - pass status rules, including boundaries such as 1 session left, 2 vs 3 days, frozen today and not yet started;
   - payroll calculation (per student, minimums, per class, zero students, missing rates);
   - studio-time-zone date helpers;
   - choosing the pass for a check-in;
-  - API tests: 401 without a cookie, a forged token is rejected, login validation.
+  - API tests: 401 without a cookie, a forged token is rejected, login validation;
+  - Telegram: parsing updates (text, /start, shared contact, groups ignored), sending through the Bot API, a rejected token.
 - **Manual end-to-end:** every flow was run in a browser against PostgreSQL:
   - login for all three roles and access denied for other roles' pages;
   - check-in with session deduction, the duplicate block and undo;
@@ -179,9 +207,10 @@ Dates that represent studio days are stored as `DATE`. "Today" is always compute
 
 | Missing | Notes |
 |---|---|
-| Analytics (revenue charts, retention, attendance by class) | The dashboard shows key figures only |
+| Retention and attendance analytics | Marketing analytics covers sources, funnel and sales; retention by cohort and attendance by class are not built |
 | Settings page | Studio name, warning thresholds and time zone are in `.env` / config |
-| Alerts | No SMS or WhatsApp reminders for expiring passes; the "needs attention" list replaces them for now |
+| Automatic alerts | Reminders are sent by hand from the Inbox with a template; there is no scheduled sending |
+| WhatsApp and Instagram | Need a Meta business account and API approval; only Telegram is live |
 | Payments | No online or card payments; the method is only recorded |
 | Client self-service | No client app or online booking; visits are recorded at the desk |
 | Editing records | No editing or deleting of clients, sold passes or classes; no refunds or transfers |
@@ -197,9 +226,9 @@ Dates that represent studio days are stored as `DATE`. "Today" is always compute
 
 **Next steps**
 
-1. Telegram or WhatsApp reminders for passes ending soon.
+1. Connect WhatsApp Business API and Instagram messaging; scheduled reminders for passes ending soon.
 2. Kazakh and Russian localisation.
-3. An analytics page with charts.
+3. Retention and attendance analytics.
 4. Kaspi QR payment integration.
 5. A client mini-app to see the balance and book a class.
 6. Deployment with HTTPS and daily database backups.

@@ -80,6 +80,7 @@ export interface PassType {
 export interface Lookups {
   halls: { id: number; name: string }[];
   classTypes: { id: number; name: string }[];
+  frontDesk: { id: number; name: string; role: Role }[];
 }
 
 export interface TodaySession {
@@ -198,4 +199,96 @@ export interface StaffMember {
   classTypes: string[];
   payRules: PayRule[];
   classesThisMonth: number;
+}
+
+// ---------------------------------------------------------------- tasks
+
+export interface Task {
+  id: number;
+  title: string;
+  notes: string | null;
+  assignee: { id: number; name: string };
+  createdBy: { id: number; name: string };
+  dueOn: string;
+  target: number | null;
+  progress: number;
+  status: "OPEN" | "DONE";
+  overdue: boolean;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface CallListItem extends AttentionItem {
+  phone: string;
+  whatsappUrl: string;
+  telUrl: string;
+}
+
+// ---------------------------------------------------------------- inbox
+
+export type Channel = "TELEGRAM" | "WHATSAPP" | "INSTAGRAM";
+export type LeadStatus = "NEW" | "IN_PROGRESS" | "TRIAL_BOOKED" | "WON" | "LOST";
+export type DeliveryStatus = "RECEIVED" | "SENT" | "FAILED" | "NOT_CONNECTED";
+
+export interface ConversationRow {
+  id: number;
+  channel: Channel;
+  displayName: string;
+  username: string | null;
+  phone: string | null;
+  status: LeadStatus;
+  unread: number;
+  lastMessageAt: string;
+  client: { id: number; fullName: string } | null;
+  assignee: { id: number; name: string } | null;
+  lastMessage: { text: string; direction: "IN" | "OUT"; createdAt: string } | null;
+}
+
+export interface Message {
+  id: number;
+  direction: "IN" | "OUT";
+  text: string;
+  status: DeliveryStatus;
+  error: string | null;
+  createdAt: string;
+  sentBy: { id: number; name: string } | null;
+}
+
+export interface ConversationDetail extends Omit<ConversationRow, "client" | "lastMessage"> {
+  assigneeId: number | null;
+  clientId: number | null;
+  client: { id: number; fullName: string; phone: string; pass: Pass | null } | null;
+  messages: Message[];
+}
+
+export interface ChannelStatus {
+  channel: Channel;
+  connected: boolean;
+  account: string | null;
+  note: string;
+}
+
+// ---------------------------------------------------------------- analytics
+
+export type ClientSource = "INSTAGRAM" | "FRIEND" | "WALK_IN" | "WEBSITE" | "OTHER" | "TELEGRAM" | "WHATSAPP";
+
+export interface Analytics {
+  from: string;
+  to: string;
+  totals: { newClients: number; paying: number; revenue: number; passesSold: number; adSpend: number; costPerClient: number | null; costPerPaying: number | null };
+  sources: {
+    source: ClientSource | "UNKNOWN";
+    newClients: number;
+    paying: number;
+    revenue: number;
+    adSpend: number;
+    conversion: number | null;
+    costPerClient: number | null;
+    costPerPaying: number | null;
+    returnOnSpend: number | null;
+  }[];
+  funnel: { newClients: number; trial: number; trialToPass: number; paying: number };
+  channels: { channel: Channel; chats: number; open: number; won: number; lost: number; winRate: number | null }[];
+  sellers: { id: number; name: string; passes: number; revenue: number }[];
+  months: { month: string; revenue: number; firstPurchases: number; renewals: number }[];
 }

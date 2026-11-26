@@ -19,6 +19,10 @@ function rand() {
 const pick = <T>(list: T[]) => list[Math.floor(rand() * list.length)];
 
 async function wipe() {
+  await prisma.message.deleteMany();
+  await prisma.conversation.deleteMany();
+  await prisma.task.deleteMany();
+  await prisma.adSpend.deleteMany();
   await prisma.payrollLine.deleteMany();
   await prisma.payrollRun.deleteMany();
   await prisma.visit.deleteMany();
@@ -44,6 +48,10 @@ async function main() {
     prisma.user.create({ data: { name, email, role, passwordHash: hash } });
   const owner = await mk("Aigerim S.", "owner@subtrack.kz", "OWNER");
   const admin = await mk("Dana M.", "admin@subtrack.kz", "ADMIN");
+  const admin2 = await mk("Aru B.", "admin2@subtrack.kz", "ADMIN");
+  // who sold each pass, so "sales by administrator" has more than one row
+  const sellers = [admin, admin, admin2, owner];
+  let sold = 0;
   const arman = await mk("Arman K.", "arman@subtrack.kz", "TEACHER");
   const saule = await mk("Saule T.", "saule@subtrack.kz", "TEACHER");
   const nurlan = await mk("Nurlan A.", "nurlan@subtrack.kz", "TEACHER");
@@ -111,8 +119,8 @@ async function main() {
   const attended = new Map<number, Set<number>>(); // clientId -> session ids, so a client never visits the same class twice
 
   // ---------------------------------------------------------------- helpers to create clients, passes and visits
-  async function client(fullName: string, phone: string, extra: Partial<{ cameForTrial: boolean; convertedAt: Date; notes: string; source: "INSTAGRAM" | "FRIEND" | "WALK_IN"; createdAt: Date; followUpOn: Date }> = {}) {
-    return prisma.client.create({ data: { fullName, phone, source: extra.source ?? pick(["INSTAGRAM", "FRIEND", "WALK_IN"]), ...extra } });
+  async function client(fullName: string, phone: string, extra: Partial<{ cameForTrial: boolean; convertedAt: Date; notes: string; source: "INSTAGRAM" | "FRIEND" | "WALK_IN" | "WEBSITE" | "TELEGRAM" | "WHATSAPP"; createdAt: Date; followUpOn: Date }> = {}) {
+    return prisma.client.create({ data: { fullName, phone, source: extra.source ?? pick(["INSTAGRAM", "INSTAGRAM", "FRIEND", "WALK_IN", "WEBSITE"]), ...extra } });
   }
 
   /**
@@ -147,7 +155,7 @@ async function main() {
       data: {
         clientId,
         passTypeId: type.id,
-        soldById: admin.id,
+        soldById: sellers[sold++ % sellers.length].id,
         soldAt: zonedToUtc(startDay, "09:30"),
         pricePaid: type.price,
         paymentMethod: opts.payment ?? pick<PaymentMethod>(["CASH", "CARD", "CARD", "TRANSFER"]),
@@ -245,10 +253,105 @@ async function main() {
     }
   }
 
+  // ---------------------------------------------------------------- clients who came through messengers this month
+  const dana = await client("Dana Kim", "+77019876543", { cameForTrial: true, source: "TELEGRAM", createdAt: zonedToUtc(addDays(day, -5), "15:20"), followUpOn: toDbDate(addDays(day, 1)) });
+  const asem = await client("Asem Nurbol", "+77075550101", { cameForTrial: true, source: "WHATSAPP", createdAt: zonedToUtc(addDays(day, -9), "11:00") });
+  const asemStart = addDays(day, -7);
+  await prisma.client.update({ where: { id: asem.id }, data: { convertedAt: zonedToUtc(asemStart, "09:30") } });
+  await passWithVisits(asem.id, p8, asemStart, 2, ["Stretching", "Latin Mix"]);
+
+  // ---------------------------------------------------------------- CRM inbox: demo conversations
+  const at = (daysAgo: number, time: string) => zonedToUtc(addDays(day, -daysAgo), time);
+  async function conversation(
+    data: { channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM"; externalId: string; displayName: string; username?: string; phone?: string; clientId?: number; status?: "NEW" | "IN_PROGRESS" | "TRIAL_BOOKED" | "WON" | "LOST"; assigneeId?: number },
+    messages: [daysAgo: number, time: string, direction: "IN" | "OUT", text: string][],
+  ) {
+    const last = messages.at(-1)!;
+    const unread = [...messages].reverse().findIndex((m) => m[2] === "OUT");
+    const c = await prisma.conversation.create({
+      data: {
+        ...data,
+        createdAt: at(messages[0][0], messages[0][1]),
+        lastMessageAt: at(last[0], last[1]),
+        unread: unread === -1 ? messages.length : unread,
+      },
+    });
+    for (const [d, t, direction, text] of messages) {
+      await prisma.message.create({
+        data: { conversationId: c.id, direction, text, status: direction === "IN" ? "RECEIVED" : "SENT", sentById: direction === "OUT" ? admin.id : null, createdAt: at(d, t) },
+      });
+    }
+  }
+  await conversation({ channel: "WHATSAPP", externalId: "+77071234567", displayName: "+7 707 123 45 67", phone: "+77071234567" }, [
+    [0, "10:12", "IN", "Здравствуйте! Сколько стоит абонемент на 8 занятий?"],
+    [0, "10:13", "IN", "И есть ли занятия по растяжке вечером?"],
+  ]);
+  await conversation({ channel: "INSTAGRAM", externalId: "ig_aruzhan.dance", displayName: "Aruzhan", username: "aruzhan.dance" }, [
+    [1, "21:40", "IN", "Привет! Можно прийти на пробное занятие по контемпорари?"],
+    [1, "21:55", "OUT", "Здравствуйте! Да, пробное бесплатно. Ближайшее занятие — во вторник в 17:00. Записать вас?"],
+    [0, "09:05", "IN", "Да, запишите пожалуйста"],
+  ]);
+  await conversation({ channel: "TELEGRAM", externalId: "100200301", displayName: "Dana Kim", username: "danakim", phone: dana.phone, clientId: dana.id, status: "TRIAL_BOOKED", assigneeId: admin.id }, [
+    [5, "15:10", "IN", "Здравствуйте, хочу записаться на пробное занятие"],
+    [5, "15:18", "OUT", "Здравствуйте! Подойдёт среда, 18:30, Latin Mix?"],
+    [5, "15:19", "IN", "Да, отлично"],
+    [5, "15:20", "OUT", "Записала вас. Ждём в среду!"],
+  ]);
+  await conversation({ channel: "WHATSAPP", externalId: asem.phone, displayName: "Asem Nurbol", phone: asem.phone, clientId: asem.id, status: "WON", assigneeId: admin2.id }, [
+    [9, "10:40", "IN", "Добрый день, у вас есть абонементы на растяжку?"],
+    [9, "10:52", "OUT", "Добрый день! Да, 8 занятий за 28 000 ₸. Приходите на бесплатное пробное."],
+    [7, "09:20", "IN", "Беру абонемент, спасибо!"],
+    [7, "09:31", "OUT", "Отлично, абонемент оформлен. До встречи на занятии!"],
+  ]);
+  await conversation({ channel: "TELEGRAM", externalId: "100200302", displayName: "Madina Zhaksybekova", username: "madina_z", phone: madina.phone, clientId: madina.id, status: "WON", assigneeId: admin.id }, [
+    [2, "12:00", "OUT", "Здравствуйте, Madina! В вашем абонементе «8 sessions» осталось 1 занятие. Продлить?"],
+    [2, "12:30", "IN", "Да, продлю на следующей неделе"],
+  ]);
+  await conversation({ channel: "INSTAGRAM", externalId: "ig_bekzat_k", displayName: "Bekzat", username: "bekzat_k", status: "LOST" }, [
+    [12, "19:00", "IN", "Сколько стоит безлимит?"],
+    [12, "19:20", "OUT", "Здравствуйте! Безлимит на месяц — 35 000 ₸."],
+    [11, "10:00", "IN", "Дороговато, спасибо"],
+  ]);
+
+  // ---------------------------------------------------------------- tasks for administrators
+  const task = (data: { title: string; assigneeId: number; dueDay: string; target?: number; progress?: number; done?: boolean; notes?: string }) =>
+    prisma.task.create({
+      data: {
+        title: data.title,
+        notes: data.notes,
+        assigneeId: data.assigneeId,
+        createdById: owner.id,
+        dueOn: toDbDate(data.dueDay),
+        target: data.target,
+        progress: data.progress ?? 0,
+        status: data.done ? "DONE" : "OPEN",
+        completedAt: data.done ? now : null,
+      },
+    });
+  await task({ title: "Call clients whose passes are ending", assigneeId: admin.id, dueDay: day, target: 10, progress: 3, notes: "Use the call list on the Tasks page" });
+  await task({ title: "Reply to all new chats in the inbox", assigneeId: admin.id, dueDay: day });
+  await task({ title: "Follow up trial clients without a pass", assigneeId: admin.id, dueDay: addDays(day, 1), target: 5 });
+  await task({ title: "WhatsApp broadcast: new stretching class", assigneeId: admin2.id, dueDay: day, target: 50, progress: 20 });
+  await task({ title: "Print the new schedule for the front desk", assigneeId: admin2.id, dueDay: addDays(day, -1), done: true });
+
+  // ---------------------------------------------------------------- advertising spend for marketing analytics
+  const monthStart = (offset: number) => {
+    const [y, m] = day.split("-").map(Number);
+    return toDbDate(new Date(Date.UTC(y, m - 1 + offset, 1)).toISOString().slice(0, 10));
+  };
+  await prisma.adSpend.createMany({
+    data: [
+      { month: monthStart(0), source: "INSTAGRAM", amount: 60000 },
+      { month: monthStart(0), source: "WEBSITE", amount: 15000 },
+      { month: monthStart(-1), source: "INSTAGRAM", amount: 80000 },
+      { month: monthStart(-1), source: "WEBSITE", amount: 15000 },
+      { month: monthStart(-2), source: "INSTAGRAM", amount: 70000 },
+    ],
+  });
+
   const counts = await Promise.all([prisma.client.count(), prisma.pass.count(), prisma.visit.count(), prisma.classSession.count()]);
   console.log(`Seeded: ${counts[0]} clients, ${counts[1]} passes, ${counts[2]} visits, ${counts[3]} classes.`);
   console.log(`Log in with owner@subtrack.kz, admin@subtrack.kz or arman@subtrack.kz, password ${PASSWORD}`);
-  void owner;
 }
 
 main()

@@ -13,6 +13,8 @@ const SOURCES = [
   ["FRIEND", "A friend"],
   ["WALK_IN", "Walked in"],
   ["WEBSITE", "Website"],
+  ["TELEGRAM", "Telegram"],
+  ["WHATSAPP", "WhatsApp"],
   ["OTHER", "Other"],
 ] as const;
 

@@ -7,11 +7,10 @@ import type { ClientDetail, Pass } from "../api/types.ts";
 import { Avatar, Button, ButtonLink, Empty, ErrorNotice, KeyValue, Loading, PageBody, PageHeader, Panel, Tabs } from "../components/ui.tsx";
 import { PassMeter, StatusTag, TrialTag } from "../components/PassMeter.tsx";
 import { FreezeDialog, SellPassDialog } from "../components/PassDialogs.tsx";
-import { formatDay, formatMoney, PAYMENT_LABEL, passLeftLabel } from "../lib/format.ts";
+import { formatDay, formatMoney, PAYMENT_LABEL, passLeftLabel, SOURCE_LABEL } from "../lib/format.ts";
 
 type Tab = "passes" | "visits";
 
-const SOURCE_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FRIEND: "A friend", WALK_IN: "Walked in", WEBSITE: "Website", OTHER: "Other" };
 
 function CurrentPass({ pass, onFreeze }: { pass: Pass; onFreeze: () => void }) {
   const canFreeze = pass.usable && pass.freezesLeft > 0 && pass.startsOn !== null;

@@ -35,6 +35,11 @@ model User {
   checkIns     Visit[]        @relation("CheckedInBy")
   freezes      Freeze[]
   payrollLines PayrollLine[]
+
+  tasksAssigned         Task[]         @relation("TaskAssignee")
+  tasksCreated          Task[]         @relation("TaskCreator")
+  conversationsAssigned Conversation[] @relation("ConversationAssignee")
+  messagesSent          Message[]      @relation("MessageSender")
 }
 
 enum ClientSource {
@@ -43,6 +48,8 @@ enum ClientSource {
   WALK_IN
   WEBSITE
   OTHER
+  TELEGRAM
+  WHATSAPP
 }
 
 model Client {
@@ -59,8 +66,9 @@ model Client {
   followUpOn    DateTime?     @db.Date
   createdAt     DateTime      @default(now())
 
-  passes Pass[]
-  visits Visit[]
+  passes        Pass[]
+  visits        Visit[]
+  conversations Conversation[]
 
   @@index([fullName])
 }
@@ -238,4 +246,112 @@ model PayrollLine {
 
   run     PayrollRun @relation(fields: [runId], references: [id])
   teacher User       @relation(fields: [teacherId], references: [id])
+}
+
+// ---------------------------------------------------------------- tasks for administrators
+
+enum TaskStatus {
+  OPEN
+  DONE
+}
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  title       String
+  notes       String?
+  assigneeId  Int
+  createdById Int
+  dueOn       DateTime   @db.Date
+  // e.g. 50 calls; null = a simple to-do without a counter
+  target      Int?
+  progress    Int        @default(0)
+  status      TaskStatus @default(OPEN)
+  createdAt   DateTime   @default(now())
+  completedAt DateTime?
+
+  assignee  User @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdBy User @relation("TaskCreator", fields: [createdById], references: [id])
+
+  @@index([assigneeId, dueOn])
+}
+
+// ---------------------------------------------------------------- CRM inbox
+
+enum Channel {
+  TELEGRAM
+  WHATSAPP
+  INSTAGRAM
+}
+
+enum LeadStatus {
+  NEW
+  IN_PROGRESS
+  TRIAL_BOOKED
+  WON
+  LOST
+}
+
+enum MessageDirection {
+  IN
+  OUT
+}
+
+enum DeliveryStatus {
+  RECEIVED      // incoming message
+  SENT          // delivered to the messenger
+  FAILED        // the messenger refused it
+  NOT_CONNECTED // saved, but the channel is not connected yet
+}
+
+/** One chat with one person in one messenger. Becomes linked to a client once we know who they are. */
+model Conversation {
+  id            Int        @id @default(autoincrement())
+  channel       Channel
+  // Telegram chat id, WhatsApp phone number or Instagram user id
+  externalId    String
+  displayName   String
+  username      String?
+  phone         String?
+  clientId      Int?
+  status        LeadStatus @default(NEW)
+  assigneeId    Int?
+  unread        Int        @default(0)
+  lastMessageAt DateTime   @default(now())
+  createdAt     DateTime   @default(now())
+
+  client   Client?   @relation(fields: [clientId], references: [id])
+  assignee User?     @relation("ConversationAssignee", fields: [assigneeId], references: [id])
+  messages Message[]
+
+  @@unique([channel, externalId])
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id             Int              @id @default(autoincrement())
+  conversationId Int
+  direction      MessageDirection
+  text           String
+  status         DeliveryStatus
+  error          String?
+  sentById       Int?
+  externalId     String?
+  createdAt      DateTime         @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sentBy       User?        @relation("MessageSender", fields: [sentById], references: [id])
+
+  @@index([conversationId, createdAt])
+}
+
+// ---------------------------------------------------------------- marketing
+
+/** Money spent on advertising per month and lead source, entered by the owner. */
+model AdSpend {
+  id     Int          @id @default(autoincrement())
+  month  DateTime     @db.Date // first day of the month
+  source ClientSource
+  amount Int          // tenge
+
+  @@unique([month, source])
 }

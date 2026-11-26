@@ -95,3 +95,34 @@ export function periodUsedPercent(pass: Pass, today = todayInStudio()): number {
   const used = daysBetween(pass.startsOn, today) + 1;
   return Math.max(0, Math.min(100, Math.round((used / total) * 100)));
 }
+
+export const SOURCE_LABEL: Record<string, string> = {
+  INSTAGRAM: "Instagram",
+  FRIEND: "Friend",
+  WALK_IN: "Walked in",
+  WEBSITE: "Website",
+  OTHER: "Other",
+  TELEGRAM: "Telegram",
+  WHATSAPP: "WhatsApp",
+  UNKNOWN: "Not recorded",
+};
+
+export const CHANNEL_LABEL = { TELEGRAM: "Telegram", WHATSAPP: "WhatsApp", INSTAGRAM: "Instagram" } as const;
+
+export const LEAD_LABEL = {
+  NEW: "New",
+  IN_PROGRESS: "In progress",
+  TRIAL_BOOKED: "Trial booked",
+  WON: "Bought a pass",
+  LOST: "Lost",
+} as const;
+
+/** "14:05" for today, "11 Nov" for earlier days, in studio time. */
+export function formatWhen(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const day = todayInStudio(d);
+  if (day === todayInStudio(now)) {
+    return new Intl.DateTimeFormat("en-GB", { timeZone: STUDIO_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  }
+  return formatDay(day);
+}

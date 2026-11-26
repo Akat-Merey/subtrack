@@ -27,6 +27,28 @@ A web app for a small dance studio. It handles passes (subscriptions), check-in 
    - Teacher pay is calculated from attendance: per student (with an optional minimum) or a fixed amount per class.
    - The owner confirms a finished month, which saves the totals.
    - Teachers see their own pay.
+5. **Inbox (CRM chats).**
+   - Chats from Telegram, WhatsApp and Instagram in one list, with unread counters, lead status and the person handling each chat.
+   - Telegram works for real through a bot (see below). WhatsApp and Instagram are not connected yet: replies are saved and marked "channel not connected", and a **Demo message** button adds a test incoming message.
+   - A chat is linked to a client automatically when the phone number matches; otherwise the admin creates a client from the chat (the source is set to the messenger) or links an existing one.
+   - Reply templates: pass reminder filled from the client's pass, price list from the pass types on sale, trial invite.
+6. **Tasks for administrators.**
+   - The owner gives tasks with a due date and an optional target (e.g. 50 calls); administrators see their own tasks and count progress with + / −.
+   - "Who to contact today": clients with passes ending soon, recently expired or trial clients without a pass, with call and WhatsApp buttons.
+   - The administrator dashboard shows open tasks first.
+7. **Marketing analytics (owner).**
+   - New clients, paying clients, conversion, sales and advertising cost per source; cost per client and per paying client.
+   - Funnel new client → trial → pass, chats by messenger, sales by staff member, first passes vs renewals over six months.
+   - The owner enters monthly ad spend per source.
+
+## Connecting the Telegram bot (optional)
+
+1. In Telegram open **@BotFather**, send `/newbot` and follow the steps. Copy the token it gives you.
+2. Put it in `server/.env`: `TELEGRAM_BOT_TOKEN="123456:ABC..."`.
+3. Restart `npm run dev`. The terminal shows `Telegram inbox connected: messages to @yourbot ...`.
+4. Write to the bot from your phone: the message appears in the Inbox within a few seconds, and replies from the Inbox arrive in Telegram. On `/start` the bot asks the person to share their phone number so the chat links to their client card.
+
+The bot uses long polling, so it works on a laptop without a public address. Only one running server may use a token at a time.
 
 ## Requirements
 
@@ -103,7 +125,7 @@ subtrack-crm/
 │     ├─ index.ts, app.ts    Express app
 │     ├─ middleware/auth.ts  JWT cookie, role checks
 │     ├─ routes/             REST endpoints (/api/...)
-│     ├─ services/           business rules: pass status, check-in, payroll
+│     ├─ services/           business rules: pass status, check-in, payroll, inbox, Telegram
 │     ├─ lib/                dates (studio time zone), validation, errors
 │     └─ tests/              Vitest + Supertest
 └─ client/
@@ -124,3 +146,5 @@ subtrack-crm/
 | Port 5432 already in use | Another PostgreSQL is installed locally. Stop it, or change the port mapping to `"5433:5432"` and use port 5433 in `DATABASE_URL`. |
 | `Cannot find module '../generated/prisma/...'` | Run `npx prisma generate` in `server`. It also runs automatically after `npm install`. |
 | The page says "Cannot reach the server" | The API is not running. Use `npm run dev` from the root, not only inside `client`. |
+| `Telegram inbox is off: the bot token was rejected` | The token in `server/.env` is wrong or has spaces. Copy it again from @BotFather. |
+| `Conflict: terminated by other getUpdates request` | The same bot token is used by another running server. Stop the other one. |

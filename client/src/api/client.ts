@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-type Method = "GET" | "POST" | "PUT" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Calls the API. The login cookie is sent automatically. Throws ApiError on any error response. */
 export async function api<T>(path: string, options: { method?: Method; body?: unknown } = {}): Promise<T> {

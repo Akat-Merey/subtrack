@@ -3,7 +3,8 @@ import { prisma } from "../db.ts";
 import { addDays, startOfDay, startOfMonth, timeOf, today } from "../lib/dates.ts";
 import { currentUser } from "../middleware/auth.ts";
 import { payrollForPeriod } from "../services/payroll.ts";
-import { currentPass, passInclude, toPassView } from "../services/passView.ts";
+import { passInclude, toPassView } from "../services/passView.ts";
+import { attentionList } from "../services/attention.ts";
 
 export const dashboardRouter = Router();
 
@@ -26,26 +27,6 @@ async function sessionsOn(day: string, teacherId?: number) {
   }));
 }
 
-/** Clients whose passes need attention: ending soon, recently expired, trials without a pass. */
-async function attention() {
-  const clients = await prisma.client.findMany({ include: { passes: { include: passInclude } } });
-  const items: { kind: "ENDING_SOON" | "EXPIRED" | "TRIAL"; clientId: number; client: string; detail: string }[] = [];
-  const day = today();
-  for (const c of clients) {
-    const pass = currentPass(c.passes.map((p) => toPassView(p, day)));
-    if (pass?.status === "ENDING_SOON") {
-      const detail = pass.sessionsLeft !== null && pass.sessionsLeft <= 1 ? `${pass.sessionsLeft} session left` : pass.daysLeft === 0 ? "pass ends today" : `pass ends in ${pass.daysLeft} ${pass.daysLeft === 1 ? "day" : "days"}`;
-      items.push({ kind: "ENDING_SOON", clientId: c.id, client: c.fullName, detail });
-    } else if (pass?.status === "EXPIRED" && pass.endsOn && pass.endsOn >= addDays(day, -30)) {
-      items.push({ kind: "EXPIRED", clientId: c.id, client: c.fullName, detail: "not renewed" });
-    } else if (!pass && c.cameForTrial && !c.convertedAt) {
-      items.push({ kind: "TRIAL", clientId: c.id, client: c.fullName, detail: "trial, no pass yet" });
-    }
-  }
-  const order = { ENDING_SOON: 0, EXPIRED: 1, TRIAL: 2 };
-  return items.sort((a, b) => order[a.kind] - order[b.kind]);
-}
-
 dashboardRouter.get("/", async (req, res) => {
   const user = currentUser(req);
   const day = today();
@@ -64,7 +45,7 @@ dashboardRouter.get("/", async (req, res) => {
 
   const [sessions, items, visitsToday] = await Promise.all([
     sessionsOn(day),
-    attention(),
+    attentionList(day),
     prisma.visit.count({ where: { checkedInAt: { gte: dayStart, lt: dayEnd } } }),
   ]);
 

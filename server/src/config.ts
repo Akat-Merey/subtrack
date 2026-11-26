@@ -19,4 +19,6 @@ export const config = {
   // When a pass is shown as "ending soon".
   warnSessionsLeft: 1,
   warnDaysLeft: 3,
+  // Optional. A bot token from @BotFather connects the Telegram channel of the inbox.
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
 };

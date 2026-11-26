@@ -1,6 +1,8 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { CalendarDays, CreditCard, LayoutGrid, LogOut, ScanLine, Users, UserCog, Wallet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { BarChart3, CalendarDays, CreditCard, LayoutGrid, ListChecks, LogOut, MessagesSquare, ScanLine, Users, UserCog, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { api } from "../api/client.ts";
 import { useUser, useAuth } from "../auth/AuthContext.tsx";
 import type { Role } from "../api/types.ts";
 import { ROLE_LABEL } from "../lib/format.ts";
@@ -16,16 +18,21 @@ const MENU: Record<Role, NavItem[]> = {
   OWNER: [
     { to: "/", label: "Dashboard", icon: LayoutGrid },
     { to: "/check-in", label: "Check-in", icon: ScanLine },
+    { to: "/inbox", label: "Inbox", icon: MessagesSquare },
     { to: "/clients", label: "Clients", icon: Users },
+    { to: "/tasks", label: "Tasks", icon: ListChecks },
     { to: "/pass-types", label: "Passes", icon: CreditCard },
     { to: "/schedule", label: "Schedule", icon: CalendarDays },
+    { to: "/marketing", label: "Marketing", icon: BarChart3 },
     { to: "/staff", label: "Staff", icon: UserCog },
     { to: "/payroll", label: "Payroll", icon: Wallet },
   ],
   ADMIN: [
     { to: "/", label: "Dashboard", icon: LayoutGrid },
     { to: "/check-in", label: "Check-in", icon: ScanLine },
+    { to: "/inbox", label: "Inbox", icon: MessagesSquare },
     { to: "/clients", label: "Clients", icon: Users },
+    { to: "/tasks", label: "My tasks", icon: ListChecks },
     { to: "/passes", label: "Passes", icon: CreditCard },
     { to: "/schedule", label: "Schedule", icon: CalendarDays },
   ],
@@ -51,6 +58,15 @@ export function Layout() {
   const user = useUser();
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const frontDesk = user.role !== "TEACHER";
+  // the unread counter refreshes every 15 seconds so new messenger chats are noticed
+  const unread = useQuery({
+    queryKey: ["inbox-unread"],
+    queryFn: () => api<{ unread: number }>("/inbox/unread-count"),
+    enabled: frontDesk,
+    refetchInterval: 15_000,
+  });
+  const unreadCount = unread.data?.unread ?? 0;
 
   async function onLogout() {
     await logout();
@@ -78,6 +94,11 @@ export function Layout() {
             >
               <item.icon size={17} strokeWidth={1.9} aria-hidden="true" />
               {item.label}
+              {item.to === "/inbox" && unreadCount > 0 && (
+                <span className="ml-auto rounded-full bg-saffron px-1.5 text-[11px] leading-[18px] font-bold text-ink" aria-label={`${unreadCount} unread`}>
+                  {unreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

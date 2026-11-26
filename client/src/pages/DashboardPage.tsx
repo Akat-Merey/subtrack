@@ -2,10 +2,11 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ScanLine, UserPlus } from "lucide-react";
 import { api } from "../api/client.ts";
-import type { AttentionItem, Dashboard, DashboardSession } from "../api/types.ts";
+import type { AttentionItem, Dashboard, DashboardSession, Task } from "../api/types.ts";
 import { useUser } from "../auth/AuthContext.tsx";
 import { ButtonLink, Empty, ErrorNotice, Figures, Loading, PageBody, PageHeader, Panel, TextLink } from "../components/ui.tsx";
 import { formatLongDay, formatMoney } from "../lib/format.ts";
+import { TaskRow } from "./TasksPage.tsx";
 
 function SessionsTable({ sessions, linkable }: { sessions: DashboardSession[]; linkable: boolean }) {
   if (!sessions.length) return <Empty>No classes today.</Empty>;
@@ -59,6 +60,27 @@ function AttentionList({ items }: { items: AttentionItem[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Open tasks for the logged-in admin, shown first on their dashboard. */
+function MyTasks() {
+  const user = useUser();
+  const { data } = useQuery({ queryKey: ["tasks", "open", ""], queryFn: () => api<{ tasks: Task[] }>("/tasks?status=open") });
+  return (
+    <Panel title="My tasks" action={<TextLink to="/tasks">All tasks</TextLink>}>
+      {!data ? (
+        <Loading />
+      ) : !data.tasks.length ? (
+        <Empty>No open tasks.</Empty>
+      ) : (
+        <ul className="m-0 list-none p-0">
+          {data.tasks.slice(0, 5).map((t) => (
+            <TaskRow key={t.id} task={t} canEdit={t.assignee.id === user.id} canDelete={false} />
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
@@ -125,6 +147,7 @@ export function DashboardPage() {
                 { label: "Trial lessons today", value: data.trialsToday.length },
               ]}
             />
+            <MyTasks />
             <div className="grid gap-[18px] lg:grid-cols-[1.4fr_1fr]">
               <Panel title="Today's classes">
                 <SessionsTable sessions={data.sessions} linkable />

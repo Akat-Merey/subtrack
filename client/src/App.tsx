@@ -16,6 +16,9 @@ import { StaffPage } from "./pages/StaffPage.tsx";
 import { StaffRatesPage } from "./pages/StaffRatesPage.tsx";
 import { PayrollPage } from "./pages/PayrollPage.tsx";
 import { MyPayPage, PayrollDetailPage } from "./pages/PayrollDetailPage.tsx";
+import { InboxPage } from "./pages/InboxPage.tsx";
+import { TasksPage } from "./pages/TasksPage.tsx";
+import { AnalyticsPage } from "./pages/AnalyticsPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
 
 const FRONT_DESK = ["OWNER", "ADMIN"] as const;
@@ -46,6 +49,10 @@ export function App() {
         <Route path="staff/:id" element={<RequireAuth roles={["OWNER"]}><StaffRatesPage /></RequireAuth>} />
         <Route path="payroll" element={<RequireAuth roles={["OWNER"]}><PayrollPage /></RequireAuth>} />
         <Route path="payroll/:teacherId" element={<RequireAuth roles={["OWNER"]}><PayrollDetailPage /></RequireAuth>} />
+        <Route path="inbox" element={<RequireAuth roles={[...FRONT_DESK]}><InboxPage /></RequireAuth>} />
+        <Route path="inbox/:id" element={<RequireAuth roles={[...FRONT_DESK]}><InboxPage /></RequireAuth>} />
+        <Route path="tasks" element={<RequireAuth roles={[...FRONT_DESK]}><TasksPage /></RequireAuth>} />
+        <Route path="marketing" element={<RequireAuth roles={["OWNER"]}><AnalyticsPage /></RequireAuth>} />
         <Route path="my-pay" element={<RequireAuth roles={["TEACHER"]}><MyPayPage /></RequireAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
