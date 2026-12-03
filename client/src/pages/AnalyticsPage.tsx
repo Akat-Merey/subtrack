@@ -5,6 +5,7 @@ import { api, qs } from "../api/client.ts";
 import type { Analytics, ClientSource } from "../api/types.ts";
 import { Button, Dialog, Empty, ErrorNotice, Figures, Loading, PageBody, PageHeader, Panel, Tabs } from "../components/ui.tsx";
 import { addDays, CHANNEL_LABEL, formatDay, formatMoney, monthName, monthRange, shiftMonth, SOURCE_LABEL, todayInStudio } from "../lib/format.ts";
+import { plural, t } from "../i18n/index.ts";
 
 type Period = "this" | "last" | "quarter";
 
@@ -39,7 +40,7 @@ function MonthsChart({ months }: { months: Analytics["months"] }) {
   const max = Math.max(1, ...months.map((m) => m.revenue));
   return (
     <div className="flex flex-col gap-3 p-4">
-      <div className="flex h-44 items-end gap-3" role="img" aria-label="Pass sales by month">
+      <div className="flex h-44 items-end gap-3" role="img" aria-label={t("Pass sales by month")}>
         {months.map((m) => {
           const total = m.firstPurchases + m.renewals;
           const h = Math.round((m.revenue / max) * 100);
@@ -58,10 +59,10 @@ function MonthsChart({ months }: { months: Analytics["months"] }) {
       </div>
       <div className="flex gap-4 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-saffron" aria-hidden="true" /> First pass (new client)
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-saffron" aria-hidden="true" /> {t("First pass (new client)")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-ink" aria-hidden="true" /> Renewal
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-ink" aria-hidden="true" /> {t("Renewal")}
         </span>
       </div>
     </div>
@@ -92,17 +93,17 @@ function AdSpendDialog({ onClose }: { onClose: () => void }) {
   });
 
   return (
-    <Dialog title="Advertising spend" onClose={onClose} width={480}>
+    <Dialog title={t("Advertising spend")} onClose={onClose} width={480}>
       <div className="flex items-center justify-between">
-        <Button aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
+        <Button aria-label={t("Previous month")} onClick={() => setMonth(shiftMonth(month, -1))}>
           ‹
         </Button>
         <span className="text-sm font-semibold">{monthName(month)}</span>
-        <Button aria-label="Next month" disabled={month >= monthRange(todayInStudio()).from} onClick={() => setMonth(shiftMonth(month, 1))}>
+        <Button aria-label={t("Next month")} disabled={month >= monthRange(todayInStudio()).from} onClick={() => setMonth(shiftMonth(month, 1))}>
           ›
         </Button>
       </div>
-      <p className="m-0 text-[13px] text-muted">How much you paid for ads in each channel that month, in tenge. Used to calculate the cost of one client.</p>
+      <p className="m-0 text-[13px] text-muted">{t("How much you paid for ads in each channel that month, in tenge. Used to calculate the cost of one client.")}</p>
       {isLoading ? (
         <Loading />
       ) : (
@@ -124,9 +125,9 @@ function AdSpendDialog({ onClose }: { onClose: () => void }) {
       )}
       <ErrorNotice error={save.error} />
       <div className="flex justify-end gap-2.5">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("Cancel")}</Button>
         <Button variant="primary" onClick={() => save.mutate()} disabled={save.isPending || !data}>
-          Save
+          {t("Save")}
         </Button>
       </div>
     </Dialog>
@@ -146,23 +147,23 @@ export function AnalyticsPage() {
   return (
     <>
       <PageHeader
-        title="Marketing"
+        title={t("Marketing")}
         subtitle={`${formatDay(from)} – ${formatDay(to)}`}
         actions={
           <Button onClick={() => setEditing(true)}>
-            <Megaphone size={16} aria-hidden="true" /> Ad spend
+            <Megaphone size={16} aria-hidden="true" /> {t("Ad spend")}
           </Button>
         }
       />
       <PageBody>
         <Tabs
-          label="Period"
+          label={t("Period")}
           value={period}
           onChange={setPeriod}
           items={[
-            { value: "this", label: "This month" },
-            { value: "last", label: "Last month" },
-            { value: "quarter", label: "Last 90 days" },
+            { value: "this", label: t("This month") },
+            { value: "last", label: t("Last month") },
+            { value: "quarter", label: t("Last 90 days") },
           ]}
         />
         <ErrorNotice error={error} />
@@ -171,29 +172,29 @@ export function AnalyticsPage() {
           <>
             <Figures
               items={[
-                { label: "New clients", value: data.totals.newClients, note: `${data.totals.paying} bought a pass` },
-                { label: "Pass sales", value: formatMoney(data.totals.revenue), note: `${data.totals.passesSold} passes` },
-                { label: "Ad spend", value: formatMoney(data.totals.adSpend) },
-                { label: "Cost per paying client", value: moneyOr(data.totals.costPerPaying), note: data.totals.costPerClient ? `${formatMoney(data.totals.costPerClient)} per new client` : undefined },
+                { label: t("New clients"), value: data.totals.newClients, note: t("{n} bought a pass", { n: data.totals.paying }) },
+                { label: t("Pass sales"), value: formatMoney(data.totals.revenue), note: plural(data.totals.passesSold, "{n} pass", "{n} passes") },
+                { label: t("Ad spend"), value: formatMoney(data.totals.adSpend) },
+                { label: t("Cost per paying client"), value: moneyOr(data.totals.costPerPaying), note: data.totals.costPerClient ? t("{money} per new client", { money: formatMoney(data.totals.costPerClient) }) : undefined },
               ]}
             />
 
-            <Panel title="Where clients come from">
+            <Panel title={t("Where clients come from")}>
               {!data.sources.length ? (
-                <Empty>No new clients in this period.</Empty>
+                <Empty>{t("No new clients in this period.")}</Empty>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <th>Source</th>
-                        <th className="num">New clients</th>
-                        <th className="num">Bought a pass</th>
-                        <th className="num">Conversion</th>
-                        <th className="num">Sales</th>
-                        <th className="num">Ad spend</th>
-                        <th className="num">Cost / client</th>
-                        <th className="num">Cost / paying</th>
+                        <th>{t("Source")}</th>
+                        <th className="num">{t("New clients")}</th>
+                        <th className="num">{t("Bought a pass")}</th>
+                        <th className="num">{t("Conversion")}</th>
+                        <th className="num">{t("Sales")}</th>
+                        <th className="num">{t("Ad spend")}</th>
+                        <th className="num">{t("Cost / client")}</th>
+                        <th className="num">{t("Cost / paying")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -214,33 +215,33 @@ export function AnalyticsPage() {
                 </div>
               )}
               <p className="m-0 border-t border-rule-2 px-4 py-2.5 text-xs text-muted">
-                New clients = cards created in the period. Sales = passes sold in the period, by the buyer's source. Cost columns appear once ad spend is entered.
+                {t("New clients = cards created in the period. Sales = passes sold in the period, by the buyer's source. Cost columns appear once ad spend is entered.")}
               </p>
             </Panel>
 
             <div className="grid gap-[18px] lg:grid-cols-2">
-              <Panel title="From first contact to a pass">
+              <Panel title={t("From first contact to a pass")}>
                 <div className="flex flex-col gap-3.5 p-4">
-                  <Bar label="New clients" value={data.funnel.newClients} max={data.funnel.newClients} count={String(data.funnel.newClients)} />
-                  <Bar label="Came for a trial" value={data.funnel.trial} max={data.funnel.newClients} count={String(data.funnel.trial)} />
+                  <Bar label={t("New clients")} value={data.funnel.newClients} max={data.funnel.newClients} count={String(data.funnel.newClients)} />
+                  <Bar label={t("Came for a trial")} value={data.funnel.trial} max={data.funnel.newClients} count={String(data.funnel.trial)} />
                   <Bar
-                    label="Bought a pass after the trial"
+                    label={t("Bought a pass after the trial")}
                     value={data.funnel.trialToPass}
                     max={data.funnel.newClients}
                     count={`${data.funnel.trialToPass}${data.funnel.trial ? ` (${Math.round((data.funnel.trialToPass / data.funnel.trial) * 100)}%)` : ""}`}
                   />
                 </div>
               </Panel>
-              <Panel title="Chats by messenger">
+              <Panel title={t("Chats by messenger")}>
                 <div className="overflow-x-auto">
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <th>Messenger</th>
-                        <th className="num">New chats</th>
-                        <th className="num">Open</th>
-                        <th className="num">Bought</th>
-                        <th className="num">Lost</th>
+                        <th>{t("Messenger")}</th>
+                        <th className="num">{t("New chats")}</th>
+                        <th className="num">{t("Open")}</th>
+                        <th className="num">{t("Bought")}</th>
+                        <th className="num">{t("Lost")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -263,19 +264,19 @@ export function AnalyticsPage() {
             </div>
 
             <div className="grid gap-[18px] lg:grid-cols-[1.4fr_1fr]">
-              <Panel title="Pass sales, last 6 months">
+              <Panel title={t("Pass sales, last 6 months")}>
                 <MonthsChart months={data.months} />
               </Panel>
-              <Panel title="Sales by staff member">
+              <Panel title={t("Sales by staff member")}>
                 {!data.sellers.length ? (
-                  <Empty>No passes sold in this period.</Empty>
+                  <Empty>{t("No passes sold in this period.")}</Empty>
                 ) : (
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <th>Sold by</th>
-                        <th className="num">Passes</th>
-                        <th className="num">Sales</th>
+                        <th>{t("Sold by")}</th>
+                        <th className="num">{t("Passes")}</th>
+                        <th className="num">{t("Sales")}</th>
                       </tr>
                     </thead>
                     <tbody>

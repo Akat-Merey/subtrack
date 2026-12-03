@@ -7,6 +7,7 @@ import type { Role, StaffMember } from "../api/types.ts";
 import { Button, Dialog, Empty, ErrorNotice, Field, Loading, PageBody, PageHeader, Panel } from "../components/ui.tsx";
 import { Tag } from "../components/PassMeter.tsx";
 import { PAY_RULE_LABEL, ROLE_LABEL } from "../lib/format.ts";
+import { t } from "../i18n/index.ts";
 
 function AddStaffDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -21,30 +22,30 @@ function AddStaffDialog({ onClose }: { onClose: () => void }) {
     },
   });
   return (
-    <Dialog title="Add a staff member" onClose={onClose}>
+    <Dialog title={t("Add a staff member")} onClose={onClose}>
       <div className="flex flex-wrap gap-3">
-        <Field label="Name">{(id) => <input id={id} className="control" value={form.name} onChange={set("name")} />}</Field>
-        <Field label="Role">
+        <Field label={t("Name")}>{(id) => <input id={id} className="control" value={form.name} onChange={set("name")} />}</Field>
+        <Field label={t("Role")}>
           {(id) => (
             <select id={id} className="control" value={form.role} onChange={set("role")}>
-              <option value="TEACHER">Teacher</option>
-              <option value="ADMIN">Administrator</option>
+              <option value="TEACHER">{t("Teacher")}</option>
+              <option value="ADMIN">{t("Administrator")}</option>
             </select>
           )}
         </Field>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Field label="Email (login)">{(id) => <input id={id} type="email" className="control" value={form.email} onChange={set("email")} />}</Field>
-        <Field label="Phone (optional)">{(id) => <input id={id} type="tel" className="control" value={form.phone} onChange={set("phone")} />}</Field>
+        <Field label={t("Email (login)")}>{(id) => <input id={id} type="email" className="control" value={form.email} onChange={set("email")} />}</Field>
+        <Field label={t("Phone (optional)")}>{(id) => <input id={id} type="tel" className="control" value={form.phone} onChange={set("phone")} />}</Field>
       </div>
-      <Field label="Temporary password" hint="At least 8 characters. Share it with the person.">
+      <Field label={t("Temporary password")} hint={t("At least 8 characters. Share it with the person.")}>
         {(id, d) => <input id={id} aria-describedby={d} className="control" value={form.password} onChange={set("password")} />}
       </Field>
       <ErrorNotice error={save.error} />
       <div className="flex justify-end gap-2.5">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("Cancel")}</Button>
         <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>
-          Add
+          {t("Add")}
         </Button>
       </div>
     </Dialog>
@@ -58,11 +59,11 @@ export function StaffPage() {
   return (
     <>
       <PageHeader
-        title="Staff"
-        subtitle="Teachers' pay rates are used by payroll."
+        title={t("Staff")}
+        subtitle={t("Teachers' pay rates are used by payroll.")}
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
-            <Plus size={16} aria-hidden="true" /> Add staff
+            <Plus size={16} aria-hidden="true" /> {t("Add staff")}
           </Button>
         }
       />
@@ -72,17 +73,17 @@ export function StaffPage() {
           {isLoading ? (
             <Loading />
           ) : !data?.staff.length ? (
-            <Empty>No staff yet.</Empty>
+            <Empty>{t("No staff yet.")}</Empty>
           ) : (
             <div className="overflow-x-auto">
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Role</th>
-                    <th>Classes</th>
-                    <th>Pay rule</th>
-                    <th className="num">Classes this month</th>
+                    <th>{t("Name")}</th>
+                    <th>{t("Role")}</th>
+                    <th>{t("Classes")}</th>
+                    <th>{t("Pay rule")}</th>
+                    <th className="num">{t("Classes this month")}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -94,7 +95,7 @@ export function StaffPage() {
                         <div className="text-xs text-muted">{s.email}</div>
                       </td>
                       <td>
-                        {ROLE_LABEL[s.role]} {!s.active && <Tag>Inactive</Tag>}
+                        {ROLE_LABEL[s.role]} {!s.active && <Tag>{t("Inactive")}</Tag>}
                       </td>
                       <td className="max-w-[260px]">{s.classTypes.join(", ") || <span className="text-muted">—</span>}</td>
                       <td>{s.payRules.map((r) => PAY_RULE_LABEL[r]).join(", ") || <span className="text-muted">—</span>}</td>
@@ -102,7 +103,7 @@ export function StaffPage() {
                       <td className="num">
                         {s.role !== "ADMIN" && (
                           <Link className="link text-[13px]" to={`/staff/${s.id}`}>
-                            Pay rates
+                            {t("Pay rates")}
                           </Link>
                         )}
                       </td>

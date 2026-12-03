@@ -7,6 +7,7 @@ import { ErrorNotice, Figures, Loading, PageBody, PageHeader, Panel } from "../c
 import { MonthSwitcher, useMonth } from "../components/MonthSwitcher.tsx";
 import { PayBreakdown } from "../components/PayBreakdown.tsx";
 import { formatDay, formatMoney, monthName } from "../lib/format.ts";
+import { t } from "../i18n/index.ts";
 
 interface Detail {
   from: string;
@@ -27,9 +28,9 @@ export function TeacherPayView({ teacherId, own }: { teacherId: number; own: boo
   return (
     <>
       <PageHeader
-        title={own ? "My pay" : (data?.teacher.name ?? "Teacher pay")}
-        crumb={own ? undefined : { label: "Payroll", to: `/payroll${qs({ month })}` }}
-        subtitle={own ? "Calculated from the students who came to your classes." : undefined}
+        title={own ? t("My pay") : (data?.teacher.name ?? t("Teacher pay"))}
+        crumb={own ? undefined : { label: t("Payroll"), to: `/payroll${qs({ month })}` }}
+        subtitle={own ? t("Calculated from the students who came to your classes.") : undefined}
         actions={<MonthSwitcher />}
       />
       <PageBody>
@@ -39,13 +40,13 @@ export function TeacherPayView({ teacherId, own }: { teacherId: number; own: boo
           <>
             <Figures
               items={[
-                { label: own ? "Earned" : "To pay", value: formatMoney(data.pay.total), note: monthName(month) },
-                { label: "Classes paid", value: data.pay.classes },
-                { label: "Students", value: data.pay.students },
-                { label: "Status", value: data.confirmedAt ? "Confirmed" : "Not confirmed", note: data.confirmedAt ? formatDay(data.confirmedAt.slice(0, 10)) : "may still change" },
+                { label: own ? t("Earned") : t("To pay"), value: formatMoney(data.pay.total), note: monthName(month) },
+                { label: t("Classes paid"), value: data.pay.classes },
+                { label: t("Students"), value: data.pay.students },
+                { label: t("Status"), value: data.confirmedAt ? "Confirmed" : "Not confirmed", note: data.confirmedAt ? formatDay(data.confirmedAt.slice(0, 10)) : t("may still change") },
               ]}
             />
-            <Panel title="Classes">
+            <Panel title={t("Classes")}>
               <PayBreakdown pay={data.pay} />
             </Panel>
           </>

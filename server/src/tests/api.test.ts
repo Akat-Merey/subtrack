@@ -23,7 +23,7 @@ describe("API access rules", () => {
   });
 
   it("validates the login form", async () => {
-    const res = await request(app).post("/api/auth/login").send({ email: "not-an-email", password: "" });
+    const res = await request(app).post("/api/auth/login").set("X-Requested-With", "subtrack").send({ email: "not-an-email", password: "" });
     expect(res.status).toBe(400);
     expect(res.body.error.fields).toHaveProperty("email");
   });

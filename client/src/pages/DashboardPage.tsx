@@ -5,21 +5,22 @@ import { api } from "../api/client.ts";
 import type { AttentionItem, Dashboard, DashboardSession, Task } from "../api/types.ts";
 import { useUser } from "../auth/AuthContext.tsx";
 import { ButtonLink, Empty, ErrorNotice, Figures, Loading, PageBody, PageHeader, Panel, TextLink } from "../components/ui.tsx";
-import { formatLongDay, formatMoney } from "../lib/format.ts";
+import { attentionText, formatLongDay, formatMoney } from "../lib/format.ts";
 import { TaskRow } from "./TasksPage.tsx";
+import { t } from "../i18n/index.ts";
 
 function SessionsTable({ sessions, linkable }: { sessions: DashboardSession[]; linkable: boolean }) {
-  if (!sessions.length) return <Empty>No classes today.</Empty>;
+  if (!sessions.length) return <Empty>{t("No classes today.")}</Empty>;
   return (
     <div className="overflow-x-auto">
       <table className="tbl">
         <thead>
           <tr>
-            <th>Time</th>
-            <th>Class</th>
-            <th>Teacher</th>
-            <th>Hall</th>
-            <th className="num">Came</th>
+            <th>{t("Time")}</th>
+            <th>{t("Class")}</th>
+            <th>{t("Teacher")}</th>
+            <th>{t("Hall")}</th>
+            <th className="num">{t("Came")}</th>
           </tr>
         </thead>
         <tbody>
@@ -29,7 +30,7 @@ function SessionsTable({ sessions, linkable }: { sessions: DashboardSession[]; l
               <td>{linkable ? <Link className="link" to={`/schedule/${s.id}`}>{s.classType}</Link> : s.classType}</td>
               <td>{s.teacher}</td>
               <td>{s.hall}</td>
-              <td className="num">{s.started || s.came ? `${s.came} / ${s.capacity}` : <span className="text-muted">not started</span>}</td>
+              <td className="num">{s.started || s.came ? `${s.came} / ${s.capacity}` : <span className="text-muted">{t("not started")}</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -45,7 +46,7 @@ const ATTENTION_DOT: Record<AttentionItem["kind"], string> = {
 };
 
 function AttentionList({ items }: { items: AttentionItem[] }) {
-  if (!items.length) return <Empty>Nothing needs attention.</Empty>;
+  if (!items.length) return <Empty>{t("Nothing needs attention.")}</Empty>;
   return (
     <ul className="m-0 list-none p-0">
       {items.map((it) => (
@@ -55,7 +56,7 @@ function AttentionList({ items }: { items: AttentionItem[] }) {
             <Link to={`/clients/${it.clientId}`} className="link font-semibold">
               {it.client}
             </Link>{" "}
-            <span className="text-muted">— {it.detail}</span>
+            <span className="text-muted">— {attentionText(it)}</span>
           </span>
         </li>
       ))}
@@ -68,11 +69,11 @@ function MyTasks() {
   const user = useUser();
   const { data } = useQuery({ queryKey: ["tasks", "open", ""], queryFn: () => api<{ tasks: Task[] }>("/tasks?status=open") });
   return (
-    <Panel title="My tasks" action={<TextLink to="/tasks">All tasks</TextLink>}>
+    <Panel title={t("My tasks")} action={<TextLink to="/tasks">{t("All tasks")}</TextLink>}>
       {!data ? (
         <Loading />
       ) : !data.tasks.length ? (
-        <Empty>No open tasks.</Empty>
+        <Empty>{t("No open tasks.")}</Empty>
       ) : (
         <ul className="m-0 list-none p-0">
           {data.tasks.slice(0, 5).map((t) => (
@@ -94,16 +95,16 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Hello, ${firstName}`}
+        title={t("Hello, {name}", { name: firstName })}
         subtitle={subtitle}
         actions={
           user.role !== "TEACHER" && (
             <>
               <ButtonLink to="/clients/new?trial=1">
-                <UserPlus size={16} aria-hidden="true" /> Trial client
+                <UserPlus size={16} aria-hidden="true" /> {t("Trial client")}
               </ButtonLink>
               <ButtonLink to="/check-in" variant="commit">
-                <ScanLine size={16} aria-hidden="true" /> Check in
+                <ScanLine size={16} aria-hidden="true" /> {t("Check in")}
               </ButtonLink>
             </>
           )
@@ -117,21 +118,21 @@ export function DashboardPage() {
           <>
             <Figures
               items={[
-                { label: "Visits today", value: data.figures.visitsToday },
-                { label: "Active passes", value: data.figures.activePasses, note: `${data.figures.endingThisWeek} end within 7 days` },
-                { label: "Income this month", value: formatMoney(data.figures.incomeThisMonth), note: "from passes sold" },
+                { label: t("Visits today"), value: data.figures.visitsToday },
+                { label: t("Active passes"), value: data.figures.activePasses, note: t("{n} end within 7 days", { n: data.figures.endingThisWeek }) },
+                { label: t("Income this month"), value: formatMoney(data.figures.incomeThisMonth), note: t("from passes sold") },
                 {
-                  label: "Trial → pass",
+                  label: t("Trial → pass"),
                   value: data.figures.trialConversion === null ? "—" : `${data.figures.trialConversion}%`,
-                  note: `${data.figures.trialsLast30} trials in 30 days`,
+                  note: t("{n} trials in 30 days", { n: data.figures.trialsLast30 }),
                 },
               ]}
             />
             <div className="grid gap-[18px] lg:grid-cols-[1.4fr_1fr]">
-              <Panel title="Today's classes" action={<TextLink to="/schedule">Schedule</TextLink>}>
+              <Panel title={t("Today's classes")} action={<TextLink to="/schedule">{t("Schedule")}</TextLink>}>
                 <SessionsTable sessions={data.sessions} linkable />
               </Panel>
-              <Panel title="Needs attention" action={<TextLink to="/clients">All clients</TextLink>}>
+              <Panel title={t("Needs attention")} action={<TextLink to="/clients">{t("All clients")}</TextLink>}>
                 <AttentionList items={data.attention} />
               </Panel>
             </div>
@@ -142,21 +143,21 @@ export function DashboardPage() {
           <>
             <Figures
               items={[
-                { label: "Visits today", value: data.visitsToday },
-                { label: "Classes today", value: data.sessions.length },
-                { label: "Trial lessons today", value: data.trialsToday.length },
+                { label: t("Visits today"), value: data.visitsToday },
+                { label: t("Classes today"), value: data.sessions.length },
+                { label: t("Trial lessons today"), value: data.trialsToday.length },
               ]}
             />
             <MyTasks />
             <div className="grid gap-[18px] lg:grid-cols-[1.4fr_1fr]">
-              <Panel title="Today's classes">
+              <Panel title={t("Today's classes")}>
                 <SessionsTable sessions={data.sessions} linkable />
               </Panel>
               <div className="flex flex-col gap-[18px]">
-                <Panel title="Passes ending soon">
+                <Panel title={t("Passes ending soon")}>
                   <AttentionList items={data.endingSoon} />
                 </Panel>
-                <Panel title="Trial lessons today">
+                <Panel title={t("Trial lessons today")}>
                   {data.trialsToday.length ? (
                     <ul className="m-0 list-none p-0">
                       {data.trialsToday.map((t) => (
@@ -170,7 +171,7 @@ export function DashboardPage() {
                       ))}
                     </ul>
                   ) : (
-                    <Empty>No trial lessons today.</Empty>
+                    <Empty>{t("No trial lessons today.")}</Empty>
                   )}
                 </Panel>
               </div>
@@ -182,12 +183,12 @@ export function DashboardPage() {
           <>
             <Figures
               items={[
-                { label: "My classes today", value: data.sessions.length },
-                { label: "Students this month", value: data.studentsThisMonth },
-                { label: "Pay so far this month", value: formatMoney(data.paySoFar), note: "classes already held" },
+                { label: t("My classes today"), value: data.sessions.length },
+                { label: t("Students this month"), value: data.studentsThisMonth },
+                { label: t("Pay so far this month"), value: formatMoney(data.paySoFar), note: t("classes already held") },
               ]}
             />
-            <Panel title="My classes today" action={<TextLink to="/my-pay">My pay</TextLink>}>
+            <Panel title={t("My classes today")} action={<TextLink to="/my-pay">{t("My pay")}</TextLink>}>
               <SessionsTable sessions={data.sessions} linkable />
             </Panel>
           </>

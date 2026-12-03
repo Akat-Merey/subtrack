@@ -1,13 +1,14 @@
 import { ButtonLink, PageBody, PageHeader } from "../components/ui.tsx";
+import { t } from "../i18n/index.ts";
 
 export function NotFoundPage() {
   return (
     <>
-      <PageHeader title="Page not found" subtitle="The link may be old or mistyped." />
+      <PageHeader title={t("Page not found")} subtitle={t("The link may be old or mistyped.")} />
       <PageBody>
         <div>
           <ButtonLink to="/" variant="primary">
-            Go to the dashboard
+            {t("Go to the dashboard")}
           </ButtonLink>
         </div>
       </PageBody>

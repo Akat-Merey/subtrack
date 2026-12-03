@@ -7,6 +7,7 @@ import { useUser } from "../auth/AuthContext.tsx";
 import { ButtonLink, Empty, ErrorNotice, Figures, Loading, PageBody, PageHeader, Panel } from "../components/ui.tsx";
 import { PassMeter, StatusTag, TrialTag } from "../components/PassMeter.tsx";
 import { formatLongDay, PAY_RULE_LABEL, passLeftLabel, todayInStudio } from "../lib/format.ts";
+import { t } from "../i18n/index.ts";
 
 interface ClassDetail {
   session: { id: number; day: string; time: string; endTime: string; classType: string; teacher: string; hall: string; capacity: number; payRule: PayRule | null };
@@ -37,13 +38,13 @@ export function ClassPage() {
     <>
       <PageHeader
         title={`${session.classType}, ${session.time}–${session.endTime}`}
-        crumb={{ label: "Schedule", to: "/schedule" }}
+        crumb={{ label: t("Schedule"), to: "/schedule" }}
         subtitle={`${formatLongDay(session.day)} · ${session.teacher} · ${session.hall}`}
         actions={
           frontDesk &&
           isToday && (
             <ButtonLink to="/check-in" variant="commit">
-              <ScanLine size={16} aria-hidden="true" /> Check in
+              <ScanLine size={16} aria-hidden="true" /> {t("Check in")}
             </ButtonLink>
           )
         }
@@ -51,22 +52,22 @@ export function ClassPage() {
       <PageBody>
         <Figures
           items={[
-            { label: "Came", value: `${students.length} / ${session.capacity}` },
-            { label: "Trial lessons", value: students.filter((s) => s.isTrial).length },
-            { label: "Teacher pay rule", value: session.payRule ? PAY_RULE_LABEL[session.payRule] : "—" },
+            { label: t("Came"), value: `${students.length} / ${session.capacity}` },
+            { label: t("Trial lessons"), value: students.filter((s) => s.isTrial).length },
+            { label: t("Teacher pay rule"), value: session.payRule ? PAY_RULE_LABEL[session.payRule] : "—" },
           ]}
         />
-        <Panel title="Register">
+        <Panel title={t("Register")}>
           {students.length ? (
             <div className="overflow-x-auto">
               <table className="tbl">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Student</th>
-                    <th>Checked in</th>
-                    <th>Pass now</th>
-                    <th>Status</th>
+                    <th>{t("Student")}</th>
+                    <th>{t("Checked in")}</th>
+                    <th>{t("Pass now")}</th>
+                    <th>{t("Status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -103,7 +104,7 @@ export function ClassPage() {
               </table>
             </div>
           ) : (
-            <Empty>Nobody has been checked in yet.</Empty>
+            <Empty>{t("Nobody has been checked in yet.")}</Empty>
           )}
         </Panel>
       </PageBody>

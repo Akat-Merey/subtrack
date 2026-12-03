@@ -8,6 +8,7 @@ import { useUser } from "../auth/AuthContext.tsx";
 import { Button, Dialog, ErrorNotice, Field, Loading, PageBody, PageHeader } from "../components/ui.tsx";
 import { useNow } from "../lib/hooks.ts";
 import { addDays, formatDay, minutesNowInStudio, todayInStudio } from "../lib/format.ts";
+import { t } from "../i18n/index.ts";
 
 const START_HOUR = 9;
 const END_HOUR = 22;
@@ -41,12 +42,12 @@ function AddClassDialog({ weekStart, onClose }: { weekStart: string; onClose: ()
   const ready = form.classTypeId && form.teacherId && form.hallId && form.firstDay && form.time;
 
   return (
-    <Dialog title="Add a class" onClose={onClose} width={600}>
+    <Dialog title={t("Add a class")} onClose={onClose} width={600}>
       <div className="flex flex-wrap gap-3">
-        <Field label="Class">
+        <Field label={t("Class")}>
           {(id) => (
             <select id={id} className="control" value={form.classTypeId} onChange={set("classTypeId")}>
-              <option value="">Choose…</option>
+              <option value="">{t("Choose…")}</option>
               {lookups.data?.classTypes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -55,10 +56,10 @@ function AddClassDialog({ weekStart, onClose }: { weekStart: string; onClose: ()
             </select>
           )}
         </Field>
-        <Field label="Teacher">
+        <Field label={t("Teacher")}>
           {(id) => (
             <select id={id} className="control" value={form.teacherId} onChange={set("teacherId")}>
-              <option value="">Choose…</option>
+              <option value="">{t("Choose…")}</option>
               {teachers.data?.teachers.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -69,10 +70,10 @@ function AddClassDialog({ weekStart, onClose }: { weekStart: string; onClose: ()
         </Field>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Field label="Hall">
+        <Field label={t("Hall")}>
           {(id) => (
             <select id={id} className="control" value={form.hallId} onChange={set("hallId")}>
-              <option value="">Choose…</option>
+              <option value="">{t("Choose…")}</option>
               {lookups.data?.halls.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name}
@@ -81,21 +82,21 @@ function AddClassDialog({ weekStart, onClose }: { weekStart: string; onClose: ()
             </select>
           )}
         </Field>
-        <Field label="First date">{(id) => <input id={id} type="date" min={today} className="control" value={form.firstDay} onChange={set("firstDay")} />}</Field>
-        <Field label="Start time">{(id) => <input id={id} type="time" step={900} className="control" value={form.time} onChange={set("time")} />}</Field>
+        <Field label={t("First date")}>{(id) => <input id={id} type="date" min={today} className="control" value={form.firstDay} onChange={set("firstDay")} />}</Field>
+        <Field label={t("Start time")}>{(id) => <input id={id} type="time" step={900} className="control" value={form.time} onChange={set("time")} />}</Field>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Field label="Length, min">{(id) => <input id={id} type="number" min={15} max={240} step={15} className="control" value={form.durationMin} onChange={set("durationMin")} />}</Field>
-        <Field label="Places">{(id) => <input id={id} type="number" min={1} max={200} className="control" value={form.capacity} onChange={set("capacity")} />}</Field>
-        <Field label="Repeat weekly" hint="1 = this date only">
+        <Field label={t("Length, min")}>{(id) => <input id={id} type="number" min={15} max={240} step={15} className="control" value={form.durationMin} onChange={set("durationMin")} />}</Field>
+        <Field label={t("Places")}>{(id) => <input id={id} type="number" min={1} max={200} className="control" value={form.capacity} onChange={set("capacity")} />}</Field>
+        <Field label={t("Repeat weekly")} hint={t("1 = this date only")}>
           {(id, d) => <input id={id} aria-describedby={d} type="number" min={1} max={12} className="control" value={form.repeatWeeks} onChange={set("repeatWeeks")} />}
         </Field>
       </div>
       <ErrorNotice error={save.error} />
       <div className="flex justify-end gap-2.5">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("Cancel")}</Button>
         <Button variant="primary" disabled={!ready || save.isPending} onClick={() => save.mutate()}>
-          {Number(form.repeatWeeks) > 1 ? `Add ${form.repeatWeeks} classes` : "Add class"}
+          {Number(form.repeatWeeks) > 1 ? t("Add {n} classes", { n: form.repeatWeeks }) : t("Add class")}
         </Button>
       </div>
     </Dialog>
@@ -126,20 +127,20 @@ export function SchedulePage() {
   return (
     <>
       <PageHeader
-        title="Schedule"
+        title={t("Schedule")}
         subtitle={`${formatDay(days[0])} – ${formatDay(days[6])}`}
         actions={
           <>
-            <Button aria-label="Previous week" onClick={() => setWeek(addDays(weekStart, -7))}>
+            <Button aria-label={t("Previous week")} onClick={() => setWeek(addDays(weekStart, -7))}>
               <ChevronLeft size={16} aria-hidden="true" />
             </Button>
-            <Button onClick={() => setWeek(todayInStudio())}>This week</Button>
-            <Button aria-label="Next week" onClick={() => setWeek(addDays(weekStart, 7))}>
+            <Button onClick={() => setWeek(todayInStudio())}>{t("This week")}</Button>
+            <Button aria-label={t("Next week")} onClick={() => setWeek(addDays(weekStart, 7))}>
               <ChevronRight size={16} aria-hidden="true" />
             </Button>
             {user.role === "OWNER" && (
               <Button variant="primary" onClick={() => setAdding(true)}>
-                <Plus size={16} aria-hidden="true" /> Add class
+                <Plus size={16} aria-hidden="true" /> {t("Add class")}
               </Button>
             )}
           </>
@@ -148,7 +149,7 @@ export function SchedulePage() {
       <PageBody>
         <ErrorNotice error={error} />
         {isLoading && <Loading />}
-        {isTeacher && <span className="text-[13px] text-muted">Your classes are highlighted. Open one to see who came.</span>}
+        {isTeacher && <span className="text-[13px] text-muted">{t("Your classes are highlighted. Open one to see who came.")}</span>}
         <div className="overflow-x-auto rounded-md border border-rule bg-paper">
           <div className="grid min-w-[880px]" style={{ gridTemplateColumns: "56px repeat(7, 1fr)" }}>
             <div className="border-b border-rule" />

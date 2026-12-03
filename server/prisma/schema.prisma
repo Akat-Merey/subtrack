@@ -65,6 +65,13 @@ model Client {
   convertedAt   DateTime?
   followUpOn    DateTime?     @db.Date
   createdAt     DateTime      @default(now())
+  // personal data law of Kazakhstan: when and how the client agreed to data processing
+  consentAt     DateTime?
+  consentNote   String?
+  // set when the client's personal data was erased on request; the visits stay for statistics
+  anonymizedAt  DateTime?
+  // set for clients brought in from the studio's old Excel list, so they do not count as new clients
+  importedAt    DateTime?
 
   passes        Pass[]
   visits        Visit[]
@@ -124,6 +131,7 @@ enum PaymentMethod {
   CASH
   CARD
   TRANSFER
+  KASPI
 }
 
 model Pass {
@@ -146,8 +154,9 @@ model Pass {
   client   Client   @relation(fields: [clientId], references: [id])
   passType PassType @relation(fields: [passTypeId], references: [id])
   soldBy   User     @relation("SoldBy", fields: [soldById], references: [id])
-  visits   Visit[]
-  freezes  Freeze[]
+  visits    Visit[]
+  freezes   Freeze[]
+  reminders Reminder[]
 
   @@index([clientId])
 }
@@ -354,4 +363,46 @@ model AdSpend {
   amount Int          // tenge
 
   @@unique([month, source])
+}
+
+// ---------------------------------------------------------------- reminders and settings
+
+enum ReminderKind {
+  ENDING_SOON
+  EXPIRED
+}
+
+enum ReminderResult {
+  SENT
+  FAILED
+}
+
+// One automatic reminder per pass and kind, so a client never gets the same reminder twice.
+model Reminder {
+  id             Int            @id @default(autoincrement())
+  passId         Int
+  kind           ReminderKind
+  result         ReminderResult
+  channel        Channel?
+  conversationId Int?
+  error          String?
+  createdAt      DateTime       @default(now())
+
+  pass Pass @relation(fields: [passId], references: [id], onDelete: Cascade)
+
+  @@unique([passId, kind])
+  @@index([createdAt])
+}
+
+// Studio-wide settings. There is always exactly one row, id = 1.
+model StudioSettings {
+  id               Int       @id @default(1)
+  remindersEnabled Boolean   @default(false)
+  // local hour (studio time zone) when the daily reminders go out
+  reminderHour     Int       @default(11)
+  // date of the last automatic run, so it happens once a day
+  lastAutoRunOn    DateTime? @db.Date
+  // the studio's own Kaspi QR picture (data URL), shown when selling a pass
+  kaspiQr          String?
+  updatedAt        DateTime  @updatedAt
 }

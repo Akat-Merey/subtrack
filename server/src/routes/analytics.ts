@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.ts";
-import { addDays, dayOf, fromDbDate, startOfDay, startOfMonth, toDbDate, today } from "../lib/dates.ts";
+import { addDays, dayOf, fromDbDate, startOfDay, startOfMonth, timeOf, toDbDate, today } from "../lib/dates.ts";
 import { AppError } from "../lib/errors.ts";
 import { day, money } from "../lib/validate.ts";
 import { requireRole } from "../middleware/auth.ts";
@@ -12,6 +12,9 @@ analyticsRouter.use(requireRole("OWNER"));
 
 const SOURCES = Object.values(ClientSource);
 type Source = (typeof SOURCES)[number] | "UNKNOWN";
+
+/** Passes brought in by the import were paid before SubTrack (price 0), so they are not sales. */
+const NOT_IMPORTED = { NOT: { pricePaid: 0, client: { importedAt: { not: null } } } };
 
 const rangeQuery = z.object({ from: day.optional(), to: day.optional() });
 
@@ -36,7 +39,8 @@ analyticsRouter.get("/", async (req, res) => {
 
   const [newClients, sales, spend, conversations] = await Promise.all([
     prisma.client.findMany({
-      where: { createdAt: { gte: start, lt: end } },
+      // clients imported from the old Excel list are not new clients
+      where: { createdAt: { gte: start, lt: end }, importedAt: null },
       select: {
         id: true,
         source: true,
@@ -46,7 +50,7 @@ analyticsRouter.get("/", async (req, res) => {
       },
     }),
     prisma.pass.findMany({
-      where: { soldAt: { gte: start, lt: end } },
+      where: { soldAt: { gte: start, lt: end }, ...NOT_IMPORTED },
       select: { pricePaid: true, client: { select: { source: true } }, soldBy: { select: { id: true, name: true } } },
     }),
     prisma.adSpend.findMany({ where: { month: { gte: toDbDate(startOfMonth(from)), lte: toDbDate(to) } } }),
@@ -131,7 +135,7 @@ analyticsRouter.get("/", async (req, res) => {
 async function monthlySales(to: string) {
   const firstMonth = startOfMonth(addDays(startOfMonth(to), -150));
   const passes = await prisma.pass.findMany({
-    where: { soldAt: { gte: startOfDay(firstMonth), lt: startOfDay(addDays(to, 1)) } },
+    where: { soldAt: { gte: startOfDay(firstMonth), lt: startOfDay(addDays(to, 1)) }, ...NOT_IMPORTED },
     select: { soldAt: true, pricePaid: true, clientId: true, id: true },
     orderBy: { soldAt: "asc" },
   });
@@ -187,4 +191,123 @@ analyticsRouter.put("/ad-spend", async (req, res) => {
     ),
   );
   res.json({ month: fromDbDate(month) });
+});
+
+/**
+ * Retention: do clients come back?
+ * - renewals: passes that ended in the period and whether the client bought another pass
+ *   within 14 days after the end (or before it ended);
+ * - cohorts: clients grouped by the month of their first paid pass, and the share who still
+ *   visited in each following month.
+ */
+analyticsRouter.get("/retention", async (req, res) => {
+  const { from, to } = range(req.query);
+  const lastDay = to < today() ? to : addDays(today(), -1); // only passes that have really ended
+  const ended = await prisma.pass.findMany({
+    where: { endsOn: { gte: toDbDate(from), lte: toDbDate(lastDay) }, ...NOT_IMPORTED },
+    select: { id: true, clientId: true, soldAt: true, endsOn: true, passType: { select: { name: true } } },
+  });
+  const later = await prisma.pass.findMany({
+    where: { clientId: { in: [...new Set(ended.map((p) => p.clientId))] } },
+    select: { id: true, clientId: true, soldAt: true },
+  });
+  const renewed = (p: (typeof ended)[number]) => {
+    const limit = startOfDay(addDays(fromDbDate(p.endsOn)!, 15));
+    return later.some((o) => o.clientId === p.clientId && o.id !== p.id && o.soldAt > p.soldAt && o.soldAt < limit);
+  };
+  const byType = new Map<string, { ended: number; renewed: number }>();
+  let renewedTotal = 0;
+  for (const p of ended) {
+    const r = byType.get(p.passType.name) ?? { ended: 0, renewed: 0 };
+    r.ended++;
+    if (renewed(p)) {
+      r.renewed++;
+      renewedTotal++;
+    }
+    byType.set(p.passType.name, r);
+  }
+
+  // cohorts over the last 6 months, ending with the month of `to`
+  const months: string[] = [];
+  let m = startOfMonth(addDays(startOfMonth(to), -150));
+  while (m <= to) {
+    months.push(m);
+    m = startOfMonth(addDays(m, 32));
+  }
+  const firstPaid = await prisma.pass.groupBy({ by: ["clientId"], where: { ...NOT_IMPORTED }, _min: { soldAt: true } });
+  const visits = await prisma.visit.findMany({
+    where: { checkedInAt: { gte: startOfDay(months[0]) } },
+    select: { clientId: true, checkedInAt: true },
+  });
+  const visitMonths = new Map<number, Set<string>>();
+  for (const v of visits) {
+    const set = visitMonths.get(v.clientId) ?? new Set<string>();
+    set.add(startOfMonth(dayOf(v.checkedInAt)));
+    visitMonths.set(v.clientId, set);
+  }
+  const cohorts = months.map((month, i) => {
+    const members = firstPaid.filter((f) => f._min.soldAt && startOfMonth(dayOf(f._min.soldAt)) === month).map((f) => f.clientId);
+    const active = months.slice(i).map((vm) => members.filter((c) => visitMonths.get(c)?.has(vm)).length);
+    return { month, clients: members.length, active: active.map((n) => (members.length ? Math.round((n / members.length) * 100) : null)) };
+  });
+
+  res.json({
+    from,
+    to,
+    renewals: {
+      ended: ended.length,
+      renewed: renewedTotal,
+      rate: pct(renewedTotal, ended.length),
+      byPassType: [...byType.entries()].map(([name, r]) => ({ name, ...r, rate: pct(r.renewed, r.ended) })).sort((a, b) => b.ended - a.ended),
+    },
+    cohorts,
+  });
+});
+
+/** Attendance of classes that already took place: by class type, by teacher, and by weekday and hour. */
+analyticsRouter.get("/attendance", async (req, res) => {
+  const { from, to, start, end } = range(req.query);
+  const sessions = await prisma.classSession.findMany({
+    where: { startsAt: { gte: start, lt: end < new Date() ? end : new Date() } },
+    select: {
+      startsAt: true,
+      capacity: true,
+      classType: { select: { name: true } },
+      teacher: { select: { name: true } },
+      _count: { select: { visits: true } },
+    },
+  });
+  type Agg = { classes: number; visits: number; places: number };
+  const add = (map: Map<string, Agg>, key: string, s: (typeof sessions)[number]) => {
+    const a = map.get(key) ?? { classes: 0, visits: 0, places: 0 };
+    a.classes++;
+    a.visits += s._count.visits;
+    a.places += s.capacity;
+    map.set(key, a);
+  };
+  const byClass = new Map<string, Agg>();
+  const byTeacher = new Map<string, Agg>();
+  const bySlot = new Map<string, Agg>();
+  for (const s of sessions) {
+    add(byClass, s.classType.name, s);
+    add(byTeacher, s.teacher.name, s);
+    const d = dayOf(s.startsAt);
+    const weekday = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
+    add(bySlot, `${weekday}|${timeOf(s.startsAt).slice(0, 2)}`, s);
+  }
+  const rows = (map: Map<string, Agg>) =>
+    [...map.entries()]
+      .map(([name, a]) => ({ name, ...a, perClass: Math.round((a.visits / a.classes) * 10) / 10, fill: pct(a.visits, a.places) }))
+      .sort((x, y) => y.visits - x.visits);
+  res.json({
+    from,
+    to,
+    totals: { classes: sessions.length, visits: sessions.reduce((n, s) => n + s._count.visits, 0), fill: pct(sessions.reduce((n, s) => n + s._count.visits, 0), sessions.reduce((n, s) => n + s.capacity, 0)) },
+    byClassType: rows(byClass),
+    byTeacher: rows(byTeacher),
+    slots: [...bySlot.entries()].map(([key, a]) => {
+      const [weekday, hour] = key.split("|");
+      return { weekday: Number(weekday), hour: Number(hour), classes: a.classes, perClass: Math.round((a.visits / a.classes) * 10) / 10, fill: pct(a.visits, a.places) };
+    }),
+  });
 });

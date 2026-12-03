@@ -3,7 +3,7 @@
 export type Role = "OWNER" | "ADMIN" | "TEACHER";
 export type PassStatus = "NOT_STARTED" | "ACTIVE" | "ENDING_SOON" | "FROZEN" | "EXPIRED";
 export type PassKind = "SESSIONS" | "UNLIMITED";
-export type PaymentMethod = "CASH" | "CARD" | "TRANSFER";
+export type PaymentMethod = "CASH" | "CARD" | "TRANSFER" | "KASPI";
 export type PayRule = "PER_STUDENT" | "PER_CLASS";
 
 export interface User {
@@ -32,6 +32,8 @@ export interface Pass {
   maxFreezeDays: number;
   freezes: { id: number; startsOn: string; endsOn: string; reason: string | null }[];
   classTypeIds: number[];
+  /** allowed class names; empty = every class */
+  classNames: string[];
 }
 
 export interface ClientRow {
@@ -39,6 +41,7 @@ export interface ClientRow {
   fullName: string;
   phone: string;
   isTrial: boolean;
+  hasConsent: boolean;
   pass: Pass | null;
   lastVisit: string | null;
 }
@@ -54,6 +57,10 @@ export interface ClientDetail {
     cameForTrial: boolean;
     convertedAt: string | null;
     createdAt: string;
+    consentAt: string | null;
+    consentNote: string | null;
+    importedAt: string | null;
+    anonymizedAt: string | null;
     isTrial: boolean;
   };
   currentPass: Pass | null;
@@ -100,6 +107,8 @@ export interface CheckinClient {
   phone: string;
   pass: Pass | null;
   usablePass: Pass | null;
+  /** every pass that can be used today, for any class */
+  usablePasses: Pass[];
   trialAvailable: boolean;
 }
 
@@ -133,6 +142,8 @@ export interface AttentionItem {
   clientId: number;
   client: string;
   detail: string;
+  sessionsLeft: number | null;
+  daysLeft: number | null;
 }
 
 export type Dashboard =
@@ -291,4 +302,63 @@ export interface Analytics {
   channels: { channel: Channel; chats: number; open: number; won: number; lost: number; winRate: number | null }[];
   sellers: { id: number; name: string; passes: number; revenue: number }[];
   months: { month: string; revenue: number; firstPurchases: number; renewals: number }[];
+}
+
+// ---------------------------------------------------------------- import, settings, reports
+
+export interface ImportPreview {
+  error: string | null;
+  columns: string[];
+  summary: { new: number; withPass: number; duplicate: number; error: number };
+  rows: { line: number; status: "new" | "duplicate" | "error"; name: string; phone: string; message?: string; pass?: { name: string; sessionsLeft: number | null; endsOn: string } }[];
+}
+
+export interface StudioSettings {
+  remindersEnabled: boolean;
+  reminderHour: number;
+  lastAutoRunOn: string | null;
+  kaspiQr: string | null;
+}
+
+export interface ReminderRun {
+  sent: number;
+  failed: number;
+  noChannel: { clientId: number; client: string; kind: "ENDING_SOON" | "EXPIRED" }[];
+}
+
+export interface ReminderLog {
+  id: number;
+  kind: "ENDING_SOON" | "EXPIRED";
+  result: "SENT" | "FAILED";
+  channel: Channel | null;
+  conversationId: number | null;
+  error: string | null;
+  createdAt: string;
+  client: { id: number; fullName: string };
+  passName: string;
+}
+
+export interface Retention {
+  from: string;
+  to: string;
+  renewals: { ended: number; renewed: number; rate: number | null; byPassType: { name: string; ended: number; renewed: number; rate: number | null }[] };
+  cohorts: { month: string; clients: number; active: (number | null)[] }[];
+}
+
+export interface AttendanceRow {
+  name: string;
+  classes: number;
+  visits: number;
+  places: number;
+  perClass: number;
+  fill: number | null;
+}
+
+export interface Attendance {
+  from: string;
+  to: string;
+  totals: { classes: number; visits: number; fill: number | null };
+  byClassType: AttendanceRow[];
+  byTeacher: AttendanceRow[];
+  slots: { weekday: number; hour: number; classes: number; perClass: number; fill: number | null }[];
 }

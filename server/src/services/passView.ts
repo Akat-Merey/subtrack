@@ -15,12 +15,12 @@ export interface PassRecord {
   pricePaid: number;
   paymentMethod: string;
   freezes: { id: number; startsOn: Date; endsOn: Date; reason: string | null }[];
-  passType: { id: number; name: string; freezesAllowed: number; maxFreezeDays: number; classTypes?: { id: number }[] };
+  passType: { id: number; name: string; freezesAllowed: number; maxFreezeDays: number; classTypes?: { id: number; name?: string }[] };
 }
 
 export const passInclude = {
   freezes: { orderBy: { startsOn: "asc" } },
-  passType: { include: { classTypes: { select: { id: true } } } },
+  passType: { include: { classTypes: { select: { id: true, name: true }, orderBy: { name: "asc" } } } },
 } as const;
 
 export interface PassView extends PassStatusResult {
@@ -39,6 +39,8 @@ export interface PassView extends PassStatusResult {
   freezes: { id: number; startsOn: Day; endsOn: Day; reason: string | null }[];
   /** empty = every class type */
   classTypeIds: number[];
+  /** names of the allowed class types; empty = every class type */
+  classNames: string[];
 }
 
 /** Turns a pass from the database into what the API sends to the browser, including its status. */
@@ -77,6 +79,7 @@ export function toPassView(pass: PassRecord, day: Day = today()): PassView {
     maxFreezeDays: pass.passType.maxFreezeDays,
     freezes,
     classTypeIds: pass.passType.classTypes?.map((c) => c.id) ?? [],
+    classNames: pass.passType.classTypes?.map((c) => c.name ?? "") ?? [],
   };
 }
 

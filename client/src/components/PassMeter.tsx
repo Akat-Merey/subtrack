@@ -1,11 +1,13 @@
+import { Snowflake } from "lucide-react";
 import type { Pass, PassStatus } from "../api/types.ts";
-import { periodUsedPercent, STATUS_LABEL } from "../lib/format.ts";
+import { formatDay, periodUsedPercent, STATUS_LABEL } from "../lib/format.ts";
+import { t } from "../i18n/index.ts";
 
 /**
  * The punch strip: one square per lesson on a pass.
- * Used = filled ink, the next lesson = saffron, remaining = empty.
+ * Used = filled, remaining = empty (7 of 12 attended → 7 filled squares).
  */
-export function PunchStrip({ total, used, size = 12, gap = 3, showNext = true }: { total: number; used: number; size?: number; gap?: number; showNext?: boolean }) {
+export function PunchStrip({ total, used, size = 12, gap = 3, showNext = false }: { total: number; used: number; size?: number; gap?: number; showNext?: boolean }) {
   return (
     <span role="img" aria-label={`${used} of ${total} sessions used`} className="inline-flex shrink-0" style={{ gap }}>
       {Array.from({ length: total }, (_, i) => {
@@ -28,12 +30,32 @@ export function TimeTrack({ percent, width = 110, warn = false }: { percent: num
   );
 }
 
-/** Picks the right meter for a pass. */
+/** A snowflake for passes that have been frozen; hover shows the dates. */
+export function FreezeMark({ pass, size = 14 }: { pass: Pass; size?: number }) {
+  if (!pass.freezes?.length) return null;
+  const dates = pass.freezes.map((f) => `${formatDay(f.startsOn)} – ${formatDay(f.endsOn)}`).join(", ");
+  const label = `${t("Frozen:")} ${dates}`;
+  return (
+    <span title={label} aria-label={label} role="img" className={`inline-flex shrink-0 ${pass.status === "FROZEN" ? "text-ice" : "text-muted"}`}>
+      <Snowflake size={size} strokeWidth={2.25} aria-hidden="true" />
+    </span>
+  );
+}
+
+/** Picks the right meter for a pass, with a snowflake if the pass was frozen. */
 export function PassMeter({ pass, size = 10 }: { pass: Pass; size?: number }) {
-  if (pass.kind === "SESSIONS" && pass.sessionsTotal) {
-    return <PunchStrip total={pass.sessionsTotal} used={pass.sessionsUsed} size={size} gap={size > 14 ? 4 : 2} showNext={pass.usable} />;
-  }
-  return <TimeTrack percent={periodUsedPercent(pass)} width={size > 14 ? 220 : 96} warn={pass.status === "ENDING_SOON"} />;
+  const meter =
+    pass.kind === "SESSIONS" && pass.sessionsTotal ? (
+      <PunchStrip total={pass.sessionsTotal} used={pass.sessionsUsed} size={size} gap={size > 14 ? 4 : 2} />
+    ) : (
+      <TimeTrack percent={periodUsedPercent(pass)} width={size > 14 ? 220 : 96} warn={pass.status === "ENDING_SOON"} />
+    );
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {meter}
+      <FreezeMark pass={pass} size={size > 14 ? 18 : 14} />
+    </span>
+  );
 }
 
 const TONE: Record<PassStatus, string> = {
@@ -50,7 +72,7 @@ export function StatusTag({ status }: { status: PassStatus }) {
 
 /** Trial clients get a dashed outline: a trial is not a membership yet. */
 export function TrialTag() {
-  return <span className="inline-flex rounded-[3px] border border-dashed border-ink px-[7px] py-px text-xs leading-[18px] font-semibold whitespace-nowrap">Trial</span>;
+  return <span className="inline-flex rounded-[3px] border border-dashed border-ink px-[7px] py-px text-xs leading-[18px] font-semibold whitespace-nowrap">{t("Trial")}</span>;
 }
 
 export function Tag({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "ok" | "neutral" | "warn" }) {

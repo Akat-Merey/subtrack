@@ -2,6 +2,7 @@ import { config } from "./config.ts";
 import { createApp } from "./app.ts";
 import { prisma } from "./db.ts";
 import { startTelegram, stopTelegram } from "./services/telegramRunner.ts";
+import { startJobs, stopJobs } from "./services/jobs.ts";
 
 const app = createApp();
 
@@ -13,11 +14,13 @@ const server = app.listen(config.port, (error?: Error) => {
   }
   console.log(`SubTrack API running on http://localhost:${config.port}`);
   void startTelegram();
+  if (config.jobsEnabled) startJobs();
 });
 
 // Close the database connection cleanly when the server stops.
 async function shutdown() {
   stopTelegram();
+  stopJobs();
   server.close();
   await prisma.$disconnect();
   process.exit(0);

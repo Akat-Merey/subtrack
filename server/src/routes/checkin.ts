@@ -54,8 +54,9 @@ checkinRouter.get("/clients", async (req, res) => {
         fullName: c.fullName,
         phone: c.phone,
         pass: currentPass(passes),
-        // the pass that will be used for a class of any type; the server checks the class type again on check-in
+        // a client can hold passes for different classes; the screen picks the one for the chosen class
         usablePass: choosePass(passes, -1) ?? passes.find((p) => p.usable) ?? null,
+        usablePasses: passes.filter((p) => p.usable),
         trialAvailable,
       };
     }),

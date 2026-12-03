@@ -19,6 +19,8 @@ function rand() {
 const pick = <T>(list: T[]) => list[Math.floor(rand() * list.length)];
 
 async function wipe() {
+  await prisma.reminder.deleteMany();
+  await prisma.studioSettings.deleteMany();
   await prisma.message.deleteMany();
   await prisma.conversation.deleteMany();
   await prisma.task.deleteMany();
@@ -119,8 +121,11 @@ async function main() {
   const attended = new Map<number, Set<number>>(); // clientId -> session ids, so a client never visits the same class twice
 
   // ---------------------------------------------------------------- helpers to create clients, passes and visits
-  async function client(fullName: string, phone: string, extra: Partial<{ cameForTrial: boolean; convertedAt: Date; notes: string; source: "INSTAGRAM" | "FRIEND" | "WALK_IN" | "WEBSITE" | "TELEGRAM" | "WHATSAPP"; createdAt: Date; followUpOn: Date }> = {}) {
-    return prisma.client.create({ data: { fullName, phone, source: extra.source ?? pick(["INSTAGRAM", "INSTAGRAM", "FRIEND", "WALK_IN", "WEBSITE"]), ...extra } });
+  async function client(fullName: string, phone: string, extra: Partial<{ cameForTrial: boolean; convertedAt: Date; notes: string; source: "INSTAGRAM" | "FRIEND" | "WALK_IN" | "WEBSITE" | "TELEGRAM" | "WHATSAPP"; createdAt: Date; followUpOn: Date; consentAt: Date | null }> = {}) {
+    // every client agreed to data processing at the front desk, unless the demo says otherwise
+    return prisma.client.create({
+      data: { fullName, phone, source: extra.source ?? pick(["INSTAGRAM", "INSTAGRAM", "FRIEND", "WALK_IN", "WEBSITE"]), consentAt: new Date(), consentNote: "Agreed at the front desk", ...extra },
+    });
   }
 
   /**
@@ -158,7 +163,7 @@ async function main() {
         soldById: sellers[sold++ % sellers.length].id,
         soldAt: zonedToUtc(startDay, "09:30"),
         pricePaid: type.price,
-        paymentMethod: opts.payment ?? pick<PaymentMethod>(["CASH", "CARD", "CARD", "TRANSFER"]),
+        paymentMethod: opts.payment ?? pick<PaymentMethod>(["CASH", "CARD", "KASPI", "KASPI", "TRANSFER"]),
         kind: type.kind,
         sessionsTotal: type.sessions,
         validDays: type.validDays,
@@ -202,10 +207,11 @@ async function main() {
   const alina = await client("Alina Kassym", "+77015553875");
   await passWithVisits(alina.id, p4, addDays(day, -41), 4, ["Latin Mix"]);
 
-  const madiyar = await client("Madiyar Seitkali", "+77055557731");
+  // two older clients added before consent was asked: they show up under "No consent"
+  const madiyar = await client("Madiyar Seitkali", "+77055557731", { consentAt: null });
   await passWithVisits(madiyar.id, p4, addDays(day, -30), 4, ["Latin Mix"]);
 
-  const dariga = await client("Dariga Sultan", "+77765554761");
+  const dariga = await client("Dariga Sultan", "+77765554761", { consentAt: null });
   await passWithVisits(dariga.id, p12, addDays(day, -4), 2, ["Contemporary", "Ballet Beginners"]);
 
   // trial clients

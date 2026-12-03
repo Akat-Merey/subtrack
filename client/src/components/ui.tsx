@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } f
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import { ApiError } from "../api/client.ts";
+import { t } from "../i18n/index.ts";
 
 // ---------------------------------------------------------------- buttons
 
@@ -161,7 +162,7 @@ export function Tabs<T extends string>({
               on ? "font-bold text-ink shadow-[inset_0_-3px_0_var(--color-saffron)]" : "font-medium text-muted hover:text-ink"
             }`}
           >
-            {it.label}
+            {t(it.label)}
           </button>
         );
       })}
@@ -189,7 +190,8 @@ export function Notice({ kind, title, children }: { kind: keyof typeof NOTICE; t
 
 export function ErrorNotice({ error }: { error: unknown }) {
   if (!error) return null;
-  const message = error instanceof ApiError ? error.message : "Something went wrong.";
+  // server messages are in English; the dictionary translates the known ones
+  const message = error instanceof ApiError ? t(error.message) : t("Something went wrong.");
   return <Notice kind="bad" title={message} />;
 }
 
@@ -200,7 +202,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Loading({ label = "Loading…" }: { label?: string }) {
   return (
     <div className="px-4 py-8 text-sm text-muted" role="status">
-      {label}
+      {t(label)}
     </div>
   );
 }
@@ -230,7 +232,7 @@ export function Field({
       {children(id, error || hint ? msgId : undefined)}
       {error ? (
         <span id={msgId} className="text-xs text-bad">
-          {error}
+          {t(error)}
         </span>
       ) : hint ? (
         <span id={msgId} className="text-xs text-muted">
@@ -302,7 +304,7 @@ export function Dialog({ title, onClose, children, width = 540 }: { title: strin
       >
         <div className="flex items-center justify-between">
           <h2 className="m-0 font-display text-[19px] font-medium">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border-0 bg-transparent hover:bg-hover">
+          <button type="button" aria-label={t("Close")} onClick={onClose} className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border-0 bg-transparent hover:bg-hover">
             <X size={18} />
           </button>
         </div>

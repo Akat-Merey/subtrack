@@ -144,6 +144,7 @@ const newClientBody = z.object({
   fullName: z.string().trim().min(2, "Enter the client's full name.").max(120),
   phone,
   trial: z.boolean().default(true),
+  consent: z.literal(true, { error: "Ask the client to agree to the processing of personal data first." }),
 });
 
 /** Turns a lead into a client card and links the chat to it. The source is set from the messenger. */
@@ -163,7 +164,14 @@ inboxRouter.post("/conversations/:id/client", async (req, res) => {
   }
   const client = await prisma.$transaction(async (tx) => {
     const created = await tx.client.create({
-      data: { fullName: body.fullName, phone: body.phone, source: sourceFor[conversation.channel], cameForTrial: body.trial },
+      data: {
+        fullName: body.fullName,
+        phone: body.phone,
+        source: sourceFor[conversation.channel],
+        cameForTrial: body.trial,
+        consentAt: new Date(),
+        consentNote: `Agreed in ${conversation.channel.toLowerCase()} chat`,
+      },
     });
     await tx.conversation.update({
       where: { id: conversationId },

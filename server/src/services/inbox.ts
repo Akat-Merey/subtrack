@@ -4,6 +4,7 @@ import { normalizePhone } from "../lib/validate.ts";
 import type { Channel, DeliveryStatus } from "../generated/prisma/enums.ts";
 import { config } from "../config.ts";
 import { TelegramBot } from "./telegram.ts";
+import { instagramSend, whatsappSend, type MetaConfig } from "./meta.ts";
 
 /** A message that arrived from any messenger, in one shape. */
 export interface IncomingMessage {
@@ -61,20 +62,62 @@ const telegram: ChannelAdapter = {
   },
 };
 
-const notConnected = (channel: Channel, name: string): ChannelAdapter => ({
-  channel,
-  async status() {
-    return { connected: false, account: null, note: `${name} needs a Meta business account and API access. Planned.` };
-  },
-  async send() {
-    return { status: "NOT_CONNECTED", error: `${name} is not connected yet, so the message was only saved here.` };
-  },
-});
+let metaConfig: MetaConfig = config.meta;
+let metaFetch: typeof fetch = fetch;
+
+/** Lets tests pretend WhatsApp or Instagram is connected. */
+export function setMetaConfig(cfg: MetaConfig, fetchFn: typeof fetch = fetch) {
+  metaConfig = cfg;
+  metaFetch = fetchFn;
+}
+export function getMetaConfig() {
+  return metaConfig;
+}
+
+/**
+ * WhatsApp and Instagram go through Meta's Graph API. The code is ready; it switches on when
+ * the tokens are in server/.env. Until then replies are saved with the status NOT_CONNECTED.
+ */
+function metaAdapter(
+  channel: "WHATSAPP" | "INSTAGRAM",
+  name: string,
+  ready: (c: MetaConfig) => string | null,
+  sendFn: (c: MetaConfig, to: string, text: string, f: typeof fetch) => Promise<{ id: string }>,
+): ChannelAdapter {
+  return {
+    channel,
+    async status() {
+      const account = ready(metaConfig);
+      return account
+        ? { connected: true, account, note: `${name} is connected through the Meta Graph API.` }
+        : { connected: false, account: null, note: `Ready to connect: needs a Meta business account and tokens in server/.env (docs/MESSENGERS.md).` };
+    },
+    async send(externalId, text) {
+      if (!ready(metaConfig)) return { status: "NOT_CONNECTED", error: `${name} is not connected yet, so the message was only saved here.` };
+      try {
+        const { id } = await sendFn(metaConfig, externalId, text, metaFetch);
+        return { status: "SENT", externalId: id };
+      } catch (e) {
+        return { status: "FAILED", error: (e as Error).message };
+      }
+    },
+  };
+}
 
 export const adapters: Record<Channel, ChannelAdapter> = {
   TELEGRAM: telegram,
-  WHATSAPP: notConnected("WHATSAPP", "WhatsApp Business API"),
-  INSTAGRAM: notConnected("INSTAGRAM", "Instagram messaging"),
+  WHATSAPP: metaAdapter(
+    "WHATSAPP",
+    "WhatsApp Business",
+    (c) => (c.whatsappToken && c.whatsappPhoneNumberId ? `number id ${c.whatsappPhoneNumberId}` : null),
+    whatsappSend,
+  ),
+  INSTAGRAM: metaAdapter(
+    "INSTAGRAM",
+    "Instagram",
+    (c) => (c.instagramToken && c.instagramPageId ? `page id ${c.instagramPageId}` : null),
+    instagramSend,
+  ),
 };
 
 /**

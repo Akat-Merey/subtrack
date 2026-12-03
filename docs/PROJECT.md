@@ -151,6 +151,34 @@ Calculation rules:
 - Sales by staff member and six months of pass sales split into first passes and renewals.
 - Ad spend is entered per month and source. It is monthly, so a period that covers part of a month counts that whole month's spend.
 
+### 4.9 Reports: retention and attendance (owner only)
+
+- Renewals: passes that ended in the period and how many clients bought another pass within 14 days; by pass type.
+- Cohorts: clients grouped by the month of their first paid pass and the share who visited in each later month.
+- Attendance: classes held, visits, visits per class and places filled, by class type and by teacher; a weekday × hour grid shows busy and quiet times.
+
+### 4.10 Automatic reminders
+
+- The owner turns reminders on in Settings and chooses the hour (studio time). A background job checks every 5 minutes and runs once a day; the day is claimed in the database first, so it never runs twice.
+- Rules: the client's current pass is "ending soon" (same rule as the dashboard), or it expired in the last 3 days. Each pass gets each kind of reminder once (table `Reminder`, unique on pass and kind).
+- The message is written in Russian with the real balance and sent through the most recent chat in a connected messenger; it is also saved in the Inbox. Clients without such a chat are returned as a call list. The owner can also press "Send due reminders now" and see the log.
+
+### 4.11 WhatsApp and Instagram (ready to connect)
+
+- `services/meta.ts` sends through the Meta Graph API and reads Meta's webhook; `/api/webhooks/meta` checks Meta's signature. Both switch on when the tokens are in `.env` (docs/MESSENGERS.md). Without a Meta business account they stay off and the Inbox keeps the demo mode.
+
+### 4.12 Kaspi QR, import, personal data
+
+- **Kaspi QR:** payment method "Kaspi QR"; the studio's QR picture is stored in settings and shown in the sale dialog. Automatic payment confirmation is not possible without a Kaspi merchant agreement.
+- **Import:** CSV from Excel (comma, semicolon or tab; UTF-8 or Windows-1251). Columns are found by name in English, Russian or Kazakh. Step 1 shows every row as "will be added", "already in SubTrack" or an error with the reason; step 2 saves the good rows in one transaction. Imported clients are marked and do not count as new clients in marketing; imported passes have price 0.
+- **Personal data:** consent is required for new clients (form and inbox) and stored with its date; old clients can be marked as agreed. The owner can download a client's data as JSON and erase it on request: name, phone, birthday, notes and chats are removed, passes and visits stay without the name so payroll and reports remain correct. A daily job deletes chats silent for 12 months and tasks finished 12 months ago.
+
+### 4.13 Security and languages
+
+- Login limit: 10 wrong passwords per email and address, or 30 per address, in 15 minutes → 429 "Too many wrong passwords".
+- CSRF: every POST/PUT/PATCH/DELETE must carry `X-Requested-With: subtrack` and, if the browser sends an Origin, it must be our client's address. The Meta webhook is excluded and checked by signature.
+- Interface in Russian, Kazakh and English: texts are written in English and wrapped in `t()`; `client/src/i18n/ru.ts` and `kk.ts` hold the translations (about 600 texts, including server error messages). Dates and counted words (1 день / 2 дня / 5 дней) follow the language. The Kazakh texts should be checked by a native speaker.
+
 ## 5. Technologies
 
 | Layer | Technology | Why |
@@ -180,18 +208,23 @@ Calculation rules:
 - `Task` (assignee, creator, due date, target, progress, status).
 - `Conversation` (channel + external id, unique; optional client; lead status; assignee; unread) and `Message` (direction, delivery status).
 - `AdSpend`, unique per month and source.
+- `Reminder` (pass, kind, result, channel), unique per pass and kind; `StudioSettings` (one row: reminders on/off, hour, Kaspi QR).
+- `Client` also stores `consentAt`, `consentNote`, `importedAt` and `anonymizedAt`.
 
 Dates that represent studio days are stored as `DATE`. "Today" is always computed in the studio's time zone (Asia/Almaty), not the server's.
 
 ## 6. Testing
 
-- **Automated:** `npm test` runs 41 tests, all passing:
+- **Automated:** `npm test` runs 56 tests, all passing:
   - pass status rules, including boundaries such as 1 session left, 2 vs 3 days, frozen today and not yet started;
   - payroll calculation (per student, minimums, per class, zero students, missing rates);
   - studio-time-zone date helpers;
   - choosing the pass for a check-in;
   - API tests: 401 without a cookie, a forged token is rejected, login validation;
-  - Telegram: parsing updates (text, /start, shared contact, groups ignored), sending through the Bot API, a rejected token.
+  - Telegram: parsing updates (text, /start, shared contact, groups ignored), sending through the Bot API, a rejected token;
+  - WhatsApp and Instagram with a fake Meta API: sending, Meta's error, webhook signature, reading webhook messages;
+  - security: CSRF header and origin checks, login limits per email and per address;
+  - import file reading (Russian Excel CSV with semicolons, quotes and BOM) and the Russian reminder text.
 - **Manual end-to-end:** every flow was run in a browser against PostgreSQL:
   - login for all three roles and access denied for other roles' pages;
   - check-in with session deduction, the duplicate block and undo;
@@ -207,11 +240,10 @@ Dates that represent studio days are stored as `DATE`. "Today" is always compute
 
 | Missing | Notes |
 |---|---|
-| Retention and attendance analytics | Marketing analytics covers sources, funnel and sales; retention by cohort and attendance by class are not built |
-| Settings page | Studio name, warning thresholds and time zone are in `.env` / config |
-| Automatic alerts | Reminders are sent by hand from the Inbox with a template; there is no scheduled sending |
-| WhatsApp and Instagram | Need a Meta business account and API approval; only Telegram is live |
-| Payments | No online or card payments; the method is only recorded |
+| Settings | Reminders, messengers and Kaspi QR are in Settings; studio name, warning thresholds and time zone are still in `.env` / config |
+| WhatsApp and Instagram | Code ready; need a Meta business account and a public HTTPS address to connect |
+| WhatsApp reminders after 24 hours | Need message templates approved by Meta |
+| Payments | No online payments; Kaspi QR is shown for scanning, the admin confirms the payment by hand |
 | Client self-service | No client app or online booking; visits are recorded at the desk |
 | Editing records | No editing or deleting of clients, sold passes or classes; no refunds or transfers |
 | Staff accounts | No password reset or staff deactivation from the UI |
@@ -220,15 +252,13 @@ Dates that represent studio days are stored as `DATE`. "Today" is always compute
 
 - One studio per installation (no multi-tenancy).
 - Check-in only for today's classes.
-- English interface only; Kazakh and Russian are planned. The display font lacks Kazakh letters, so names always use Onest.
-- Login has no rate limiting and no CSRF token (it relies on a SameSite=Lax cookie). Both are needed before public deployment.
-- No production deployment configuration (HTTPS, process manager, backups).
+- Login limits are kept in memory: enough for one server, cleared by a restart.
+- Data in the demo (class names, pass names, tasks) is in English; the studio enters its own.
+- No production deployment configuration yet (HTTPS, process manager, backups) — planned after the interviews.
 
 **Next steps**
 
-1. Connect WhatsApp Business API and Instagram messaging; scheduled reminders for passes ending soon.
-2. Kazakh and Russian localisation.
-3. Retention and attendance analytics.
-4. Kaspi QR payment integration.
-5. A client mini-app to see the balance and book a class.
-6. Deployment with HTTPS and daily database backups.
+1. Deployment with HTTPS and daily database backups (on hosting in Kazakhstan).
+2. Connect WhatsApp Business and Instagram once a pilot studio has a Meta business account.
+3. Automatic Kaspi payment confirmation, if Kaspi gives merchant API access.
+4. A client mini-app to see the balance and book a class.

@@ -2,9 +2,10 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.ts";
 import { dayOf, timeOf, toDbDate } from "../lib/dates.ts";
-import { notFound } from "../lib/errors.ts";
+import { AppError, notFound } from "../lib/errors.ts";
 import { day, id, phone } from "../lib/validate.ts";
-import { requireRole } from "../middleware/auth.ts";
+import { currentUser, requireRole } from "../middleware/auth.ts";
+import { commitImport, previewImport } from "../services/clientImport.ts";
 import { currentPass, passInclude, toPassView } from "../services/passView.ts";
 import { ClientSource } from "../generated/prisma/enums.ts";
 
@@ -13,7 +14,7 @@ clientsRouter.use(requireRole("OWNER", "ADMIN"));
 
 const listQuery = z.object({
   q: z.string().trim().optional(),
-  status: z.enum(["all", "active", "ending", "expired", "frozen", "trial"]).default("all"),
+  status: z.enum(["all", "active", "ending", "expired", "frozen", "trial", "no-consent"]).default("all"),
 });
 
 /** Client list with search and a status filter. */
@@ -21,14 +22,15 @@ clientsRouter.get("/", async (req, res) => {
   const { q, status } = listQuery.parse(req.query);
   const digits = q?.replace(/\D/g, "") ?? "";
   const clients = await prisma.client.findMany({
-    where: q
-      ? {
-          OR: [
-            { fullName: { contains: q, mode: "insensitive" } },
-            ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
-          ],
-        }
-      : undefined,
+    where: {
+      anonymizedAt: null,
+      ...(q && {
+        OR: [
+          { fullName: { contains: q, mode: "insensitive" } },
+          ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+        ],
+      }),
+    },
     include: {
       passes: { include: passInclude },
       visits: { orderBy: { checkedInAt: "desc" }, take: 1, select: { checkedInAt: true } },
@@ -45,6 +47,7 @@ clientsRouter.get("/", async (req, res) => {
       fullName: c.fullName,
       phone: c.phone,
       isTrial,
+      hasConsent: c.consentAt !== null,
       pass,
       lastVisit: c.visits[0] ? dayOf(c.visits[0].checkedInAt) : null,
     };
@@ -57,6 +60,7 @@ clientsRouter.get("/", async (req, res) => {
     expired: (r) => r.pass?.status === "EXPIRED",
     frozen: (r) => r.pass?.status === "FROZEN",
     trial: (r) => r.isTrial,
+    "no-consent": (r) => !r.hasConsent,
   };
   res.json({ clients: rows.filter(match[status]) });
 });
@@ -69,6 +73,9 @@ const createBody = z.object({
   notes: z.string().trim().max(500).optional(),
   trial: z.boolean().default(false),
   followUpOn: day.optional().or(z.literal("").transform(() => undefined)),
+  // personal data law: the client must agree before we save their data
+  consent: z.literal(true, { error: "The client must agree to the processing of personal data." }),
+  consentNote: z.string().trim().max(200).optional(),
 });
 
 clientsRouter.post("/", async (req, res) => {
@@ -89,9 +96,110 @@ clientsRouter.post("/", async (req, res) => {
       notes: body.notes || null,
       cameForTrial: body.trial,
       followUpOn: body.trial && body.followUpOn ? toDbDate(body.followUpOn) : null,
+      consentAt: new Date(),
+      consentNote: body.consentNote || "Agreed at the front desk",
     },
   });
   res.status(201).json({ client });
+});
+
+const importBody = z.object({
+  csv: z.string().min(1, "Choose a file.").max(2_500_000, "The file is too big. Split it into parts under 2 MB."),
+  dryRun: z.boolean().default(true),
+});
+
+/** Import from Excel/CSV: dryRun=true shows what will happen, dryRun=false saves the good rows. */
+clientsRouter.post("/import", async (req, res) => {
+  const { csv, dryRun } = importBody.parse(req.body);
+  if (dryRun) {
+    res.json(await previewImport(csv));
+    return;
+  }
+  const result = await commitImport(csv, currentUser(req).id);
+  if (result.error) throw new AppError(400, "BAD_FILE", result.error);
+  res.status(201).json(result);
+});
+
+const consentBody = z.object({ note: z.string().trim().max(200).optional() });
+
+/** Records consent for a client added before consent was asked (e.g. imported without it). */
+clientsRouter.post("/:id/consent", async (req, res) => {
+  const clientId = id.parse(req.params.id);
+  const { note } = consentBody.parse(req.body);
+  const updated = await prisma.client.updateMany({
+    where: { id: clientId, anonymizedAt: null },
+    data: { consentAt: new Date(), consentNote: note || "Agreed at the front desk" },
+  });
+  if (updated.count === 0) throw notFound("Client");
+  res.json({ ok: true });
+});
+
+/** Everything SubTrack stores about one client, as a JSON file (a client's request under the personal data law). */
+clientsRouter.get("/:id/export", requireRole("OWNER"), async (req, res) => {
+  const clientId = id.parse(req.params.id);
+  const client = await prisma.client.findUnique({
+    where: { id: clientId },
+    include: {
+      passes: { include: { passType: { select: { name: true } }, freezes: true } },
+      visits: { include: { session: { include: { classType: { select: { name: true } } } } } },
+      conversations: { include: { messages: { select: { direction: true, text: true, createdAt: true } } } },
+    },
+  });
+  if (!client) throw notFound("Client");
+  const data = {
+    exportedAt: new Date().toISOString(),
+    client: {
+      fullName: client.fullName,
+      phone: client.phone,
+      birthDate: client.birthDate?.toISOString().slice(0, 10) ?? null,
+      source: client.source,
+      notes: client.notes,
+      createdAt: client.createdAt,
+      consentAt: client.consentAt,
+      consentNote: client.consentNote,
+    },
+    passes: client.passes.map((p) => ({
+      name: p.passType.name,
+      soldAt: p.soldAt,
+      pricePaid: p.pricePaid,
+      paymentMethod: p.paymentMethod,
+      startsOn: p.startsOn,
+      endsOn: p.endsOn,
+      sessionsTotal: p.sessionsTotal,
+      sessionsUsed: p.sessionsUsed,
+      freezes: p.freezes.map((f) => ({ startsOn: f.startsOn, endsOn: f.endsOn })),
+    })),
+    visits: client.visits.map((v) => ({ class: v.session.classType.name, at: v.session.startsAt, trial: v.isTrial })),
+    chats: client.conversations.map((c) => ({ channel: c.channel, messages: c.messages })),
+  };
+  res.setHeader("Content-Disposition", `attachment; filename="client-${client.id}.json"`);
+  res.json(data);
+});
+
+/**
+ * Erases a client's personal data on request. Name, phone, birthday and notes are replaced and
+ * their chats are deleted. Passes and visits stay without the name, so payroll and reports stay correct.
+ */
+clientsRouter.delete("/:id/personal-data", requireRole("OWNER"), async (req, res) => {
+  const clientId = id.parse(req.params.id);
+  const client = await prisma.client.findUnique({ where: { id: clientId } });
+  if (!client) throw notFound("Client");
+  if (client.anonymizedAt) throw new AppError(409, "ALREADY_ERASED", "This client's data was already erased.");
+  await prisma.$transaction([
+    prisma.conversation.deleteMany({ where: { clientId } }),
+    prisma.client.update({
+      where: { id: clientId },
+      data: {
+        fullName: `Erased client #${clientId}`,
+        phone: `erased-${clientId}`,
+        birthDate: null,
+        notes: null,
+        consentNote: null,
+        anonymizedAt: new Date(),
+      },
+    }),
+  ]);
+  res.json({ ok: true });
 });
 
 /** One client with all passes and recent visits. */
@@ -121,6 +229,10 @@ clientsRouter.get("/:id", async (req, res) => {
       cameForTrial: client.cameForTrial,
       convertedAt: client.convertedAt,
       createdAt: client.createdAt,
+      consentAt: client.consentAt,
+      consentNote: client.consentNote,
+      importedAt: client.importedAt,
+      anonymizedAt: client.anonymizedAt,
       isTrial: client.cameForTrial && !client.convertedAt && client.passes.length === 0,
     },
     currentPass: currentPass(passes),

@@ -1,6 +1,6 @@
 # SubTrack CRM
 
-A web app for a small dance studio. It handles passes (subscriptions), check-in at the front desk and teacher pay. This is the MVP for the capstone project.
+A web app for small studios and learning centres. It handles passes (subscriptions), check-in at the front desk, teacher pay, messenger chats, tasks for administrators and marketing reports. The interface is in Russian, Kazakh and English. This is the capstone project.
 
 | Part | Technology |
 |---|---|
@@ -29,7 +29,7 @@ A web app for a small dance studio. It handles passes (subscriptions), check-in 
    - Teachers see their own pay.
 5. **Inbox (CRM chats).**
    - Chats from Telegram, WhatsApp and Instagram in one list, with unread counters, lead status and the person handling each chat.
-   - Telegram works for real through a bot (see below). WhatsApp and Instagram are not connected yet: replies are saved and marked "channel not connected", and a **Demo message** button adds a test incoming message.
+   - Telegram works for real through a bot (see below). WhatsApp Business and Instagram are **ready to connect**: the code for the Meta Graph API and the webhook is done, but it needs a Meta business account ([docs/MESSENGERS.md](docs/MESSENGERS.md)). Until then replies are saved and marked "channel not connected", and a **Demo message** button adds a test incoming message.
    - A chat is linked to a client automatically when the phone number matches; otherwise the admin creates a client from the chat (the source is set to the messenger) or links an existing one.
    - Reply templates: pass reminder filled from the client's pass, price list from the pass types on sale, trial invite.
 6. **Tasks for administrators.**
@@ -40,6 +40,15 @@ A web app for a small dance studio. It handles passes (subscriptions), check-in 
    - New clients, paying clients, conversion, sales and advertising cost per source; cost per client and per paying client.
    - Funnel new client → trial → pass, chats by messenger, sales by staff member, first passes vs renewals over six months.
    - The owner enters monthly ad spend per source.
+8. **Reports (owner).**
+   - Retention: how many passes were renewed within 14 days, by pass type, and monthly cohorts (do new clients keep coming?).
+   - Attendance: visits and places filled by class, by teacher, and by weekday and hour.
+9. **Automatic reminders.** Once a day (the owner turns it on and picks the hour in **Settings**) SubTrack writes to clients whose pass is ending soon or has just expired, through their messenger chat. Each pass gets each reminder once; clients without a connected chat are listed for a call.
+10. **Kaspi QR.** The owner uploads the studio's Kaspi QR in Settings; it shows when a pass is paid with Kaspi. The admin confirms the sale after the payment arrives (automatic confirmation needs a Kaspi merchant agreement).
+11. **Import from Excel.** Clients → Import: a CSV file from Excel (UTF-8 or Russian Windows-1251) is checked row by row, duplicates are skipped, and current passes can be brought over.
+12. **Personal data (law of Kazakhstan).** Consent is required when a client is added and is recorded with the date; a "No consent" filter finds old clients without it. The owner can download everything stored about a client or erase their personal data on request. Chats with no messages for a year and tasks finished a year ago are deleted automatically.
+13. **Security.** Wrong passwords are limited (10 per email or 30 per address in 15 minutes); requests that change data must carry a SubTrack header and come from our own site (CSRF protection).
+14. **Three languages.** Рус / Қаз / Eng switch in the menu and on the login page; the choice is remembered in the browser.
 
 ## Connecting the Telegram bot (optional)
 
@@ -145,6 +154,8 @@ subtrack-crm/
 | `Can't reach database server at localhost:5432` | Run `docker compose up -d` and check `docker ps` shows `subtrack-db`. |
 | Port 5432 already in use | Another PostgreSQL is installed locally. Stop it, or change the port mapping to `"5433:5432"` and use port 5433 in `DATABASE_URL`. |
 | `Cannot find module '../generated/prisma/...'` | Run `npx prisma generate` in `server`. It also runs automatically after `npm install`. |
+| "Too many wrong passwords" when logging in | 10 wrong passwords in 15 minutes lock that email. Wait 15 minutes or restart the API (`npm run dev`). |
+| Import shows broken letters (Ð, Ã) | Save the file again from Excel as **CSV UTF-8** or plain **CSV**; both work. |
 | The page says "Cannot reach the server" | The API is not running. Use `npm run dev` from the root, not only inside `client`. |
 | `Telegram inbox is off: the bot token was rejected` | The token in `server/.env` is wrong or has spaces. Copy it again from @BotFather. |
 | `Conflict: terminated by other getUpdates request` | The same bot token is used by another running server. Stop the other one. |

@@ -19,6 +19,9 @@ import { MyPayPage, PayrollDetailPage } from "./pages/PayrollDetailPage.tsx";
 import { InboxPage } from "./pages/InboxPage.tsx";
 import { TasksPage } from "./pages/TasksPage.tsx";
 import { AnalyticsPage } from "./pages/AnalyticsPage.tsx";
+import { ImportClientsPage } from "./pages/ImportClientsPage.tsx";
+import { ReportsPage } from "./pages/ReportsPage.tsx";
+import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
 
 const FRONT_DESK = ["OWNER", "ADMIN"] as const;
@@ -38,6 +41,7 @@ export function App() {
         <Route path="check-in" element={<RequireAuth roles={[...FRONT_DESK]}><CheckInPage /></RequireAuth>} />
         <Route path="clients" element={<RequireAuth roles={[...FRONT_DESK]}><ClientsPage /></RequireAuth>} />
         <Route path="clients/new" element={<RequireAuth roles={[...FRONT_DESK]}><ClientFormPage /></RequireAuth>} />
+        <Route path="clients/import" element={<RequireAuth roles={[...FRONT_DESK]}><ImportClientsPage /></RequireAuth>} />
         <Route path="clients/:id" element={<RequireAuth roles={[...FRONT_DESK]}><ClientProfilePage /></RequireAuth>} />
         <Route path="passes" element={<RequireAuth roles={[...FRONT_DESK]}><SoldPassesPage /></RequireAuth>} />
         <Route path="pass-types" element={<RequireAuth roles={["OWNER"]}><PassTypesPage /></RequireAuth>} />
@@ -53,6 +57,8 @@ export function App() {
         <Route path="inbox/:id" element={<RequireAuth roles={[...FRONT_DESK]}><InboxPage /></RequireAuth>} />
         <Route path="tasks" element={<RequireAuth roles={[...FRONT_DESK]}><TasksPage /></RequireAuth>} />
         <Route path="marketing" element={<RequireAuth roles={["OWNER"]}><AnalyticsPage /></RequireAuth>} />
+        <Route path="reports" element={<RequireAuth roles={["OWNER"]}><ReportsPage /></RequireAuth>} />
+        <Route path="settings" element={<RequireAuth roles={["OWNER"]}><SettingsPage /></RequireAuth>} />
         <Route path="my-pay" element={<RequireAuth roles={["TEACHER"]}><MyPayPage /></RequireAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

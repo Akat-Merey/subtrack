@@ -23,7 +23,8 @@ export async function api<T>(path: string, options: { method?: Method; body?: un
     res = await fetch(`/api${path}`, {
       method: options.method ?? "GET",
       credentials: "include",
-      headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      // the custom header proves the request comes from our own page (CSRF protection on the server)
+      headers: options.body !== undefined ? { "Content-Type": "application/json", "X-Requested-With": "subtrack" } : { "X-Requested-With": "subtrack" },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch {

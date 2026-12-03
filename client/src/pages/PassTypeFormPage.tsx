@@ -9,6 +9,7 @@ import type { Lookups, PassType } from "../api/types.ts";
 import { Button, Checkbox, ErrorNotice, Field, Loading, Notice, PageBody, PageHeader, Panel } from "../components/ui.tsx";
 import { PunchStrip, TimeTrack } from "../components/PassMeter.tsx";
 import { formatMoney } from "../lib/format.ts";
+import { plural, t } from "../i18n/index.ts";
 
 const int = (min: number, msg: string) => z.coerce.number<string | number>().int(msg).min(min, msg);
 
@@ -112,18 +113,18 @@ export function PassTypeFormPage() {
 
   return (
     <>
-      <PageHeader title={editing ? `Edit: ${existing.data?.passType.name ?? ""}` : "New pass type"} crumb={{ label: "Pass types", to: "/pass-types" }} />
+      <PageHeader title={editing ? t("Edit: {name}", { name: existing.data?.passType.name ?? "" }) : t("New pass type")} crumb={{ label: t("Pass types"), to: "/pass-types" }} />
       <PageBody>
         <form onSubmit={onSubmit} noValidate className="grid items-start gap-[18px] lg:grid-cols-[1.5fr_1fr]">
           <div className="flex flex-col gap-[18px]">
             <ErrorNotice error={error} />
-            <Panel title="Basics">
+            <Panel title={t("Basics")}>
               <div className="flex flex-col gap-4 p-5">
-                <Field label="Name" error={errors.name?.message}>
-                  {(fid, d) => <input id={fid} aria-describedby={d} className="control" placeholder="8 sessions" {...register("name")} />}
+                <Field label={t("Name")} error={errors.name?.message}>
+                  {(fid, d) => <input id={fid} aria-describedby={d} className="control" placeholder={t("8 sessions")} {...register("name")} />}
                 </Field>
                 <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                  <legend className="mb-2 text-[13px] font-medium">Type</legend>
+                  <legend className="mb-2 text-[13px] font-medium">{t("Type")}</legend>
                   <div className="flex flex-wrap gap-2">
                     {(
                       [
@@ -133,53 +134,53 @@ export function PassTypeFormPage() {
                     ).map(([val, label]) => (
                       <label key={val} className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm ${v.kind === val ? "border-ink bg-saffron-tint" : "border-rule"}`}>
                         <input type="radio" value={val} className="accent-ink" {...register("kind")} />
-                        {label}
+                        {t(label)}
                       </label>
                     ))}
                   </div>
                 </fieldset>
                 <div className="flex flex-wrap gap-4">
-                  <Field label="Price, ₸" error={errors.price?.message}>
+                  <Field label={t("Price, ₸")} error={errors.price?.message}>
                     {(fid, d) => <input id={fid} aria-describedby={d} type="number" min={0} step={500} className="control" {...register("price")} />}
                   </Field>
                   {v.kind === "SESSIONS" ? (
-                    <Field label="Sessions" error={errors.sessions?.message}>
+                    <Field label={t("Sessions")} error={errors.sessions?.message}>
                       {(fid, d) => <input id={fid} aria-describedby={d} type="number" min={1} max={200} className="control" {...register("sessions")} />}
                     </Field>
                   ) : (
-                    <Field label="Max visits per day" hint="Leave empty for no limit." error={errors.maxVisitsPerDay?.message}>
+                    <Field label={t("Max visits per day")} hint={t("Leave empty for no limit.")} error={errors.maxVisitsPerDay?.message}>
                       {(fid, d) => <input id={fid} aria-describedby={d} type="number" min={1} max={10} className="control" {...register("maxVisitsPerDay")} />}
                     </Field>
                   )}
-                  <Field label="Valid for, days" error={errors.validDays?.message}>
+                  <Field label={t("Valid for, days")} error={errors.validDays?.message}>
                     {(fid, d) => <input id={fid} aria-describedby={d} type="number" min={1} className="control" {...register("validDays")} />}
                   </Field>
                 </div>
-                <Field label="Validity starts">
+                <Field label={t("Validity starts")}>
                   {(fid) => (
                     <select id={fid} className="control" {...register("startRule")}>
-                      <option value="ON_FIRST_VISIT">On the first visit</option>
-                      <option value="ON_PURCHASE">On the day of purchase</option>
+                      <option value="ON_FIRST_VISIT">{t("On the first visit")}</option>
+                      <option value="ON_PURCHASE">{t("On the day of purchase")}</option>
                     </select>
                   )}
                 </Field>
               </div>
             </Panel>
 
-            <Panel title="Freezes">
+            <Panel title={t("Freezes")}>
               <div className="flex flex-wrap gap-4 p-5">
-                <Field label="Freezes allowed" error={errors.freezesAllowed?.message}>
+                <Field label={t("Freezes allowed")} error={errors.freezesAllowed?.message}>
                   {(fid, d) => <input id={fid} aria-describedby={d} type="number" min={0} max={10} className="control" {...register("freezesAllowed")} />}
                 </Field>
-                <Field label="Max days per freeze" error={errors.maxFreezeDays?.message}>
+                <Field label={t("Max days per freeze")} error={errors.maxFreezeDays?.message}>
                   {(fid, d) => <input id={fid} aria-describedby={d} type="number" min={0} max={90} className="control" disabled={Number(v.freezesAllowed) === 0} {...register("maxFreezeDays")} />}
                 </Field>
               </div>
             </Panel>
 
-            <Panel title="Classes included">
+            <Panel title={t("Classes included")}>
               <div className="flex flex-col gap-3 p-5">
-                <span className="text-[13px] text-muted">Tick none to allow all classes.</span>
+                <span className="text-[13px] text-muted">{t("Tick none to allow all classes.")}</span>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {lookups.data?.classTypes.map((c) => (
                     <Checkbox key={c.id} label={c.name} checked={v.classTypeIds.includes(c.id)} onChange={() => toggleClass(c.id)} />
@@ -190,29 +191,29 @@ export function PassTypeFormPage() {
           </div>
 
           <div className="flex flex-col gap-[18px] lg:sticky lg:top-6">
-            <Panel title="Preview">
+            <Panel title={t("Preview")}>
               <div className="flex flex-col gap-3 p-5">
-                <span className="text-base font-bold">{v.name || "Untitled pass"}</span>
+                <span className="text-base font-bold">{v.name || t("Untitled pass")}</span>
                 {v.kind === "SESSIONS" ? <PunchStrip total={Math.min(sessionsNum, 40)} used={0} size={14} showNext={false} /> : <TimeTrack percent={0} width={180} />}
                 <span className="font-display text-[22px] font-medium">{formatMoney(Number(v.price) || 0)}</span>
                 <span className="text-[13px] text-muted">
-                  {v.kind === "SESSIONS" ? `${sessionsNum} sessions` : "Unlimited"} · {Number(v.validDays) || 0} days ·{" "}
-                  {v.startRule === "ON_FIRST_VISIT" ? "starts on first visit" : "starts on purchase"}
+                  {v.kind === "SESSIONS" ? plural(sessionsNum, "{n} session", "{n} sessions") : t("Unlimited")} · {plural(Number(v.validDays) || 0, "{n} day", "{n} days")} ·{" "}
+                  {v.startRule === "ON_FIRST_VISIT" ? t("starts on first visit") : t("starts on purchase")}
                 </span>
                 {v.kind === "SESSIONS" && sessionsNum > 0 && Number(v.price) > 0 && (
-                  <span className="text-[13px] text-muted">{formatMoney(Math.round(Number(v.price) / sessionsNum))} per session</span>
+                  <span className="text-[13px] text-muted">{formatMoney(Math.round(Number(v.price) / sessionsNum))} {t("per session")}</span>
                 )}
               </div>
             </Panel>
             <Panel>
               <div className="flex flex-col gap-3 p-5">
-                <Checkbox label="On sale (administrators can sell it)" {...register("onSale")} />
-                {editing && <Notice kind="info" title="Passes already sold keep their old rules." />}
+                <Checkbox label={t("On sale (administrators can sell it)")} {...register("onSale")} />
+                {editing && <Notice kind="info" title={t("Passes already sold keep their old rules.")} />}
                 <div className="flex gap-2.5">
                   <Button type="submit" variant="primary" disabled={formState.isSubmitting}>
-                    {editing ? "Save changes" : "Create pass type"}
+                    {editing ? t("Save changes") : t("Create pass type")}
                   </Button>
-                  <Button onClick={() => navigate("/pass-types")}>Cancel</Button>
+                  <Button onClick={() => navigate("/pass-types")}>{t("Cancel")}</Button>
                 </div>
               </div>
             </Panel>

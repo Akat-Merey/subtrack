@@ -8,6 +8,7 @@ import { Button, Checkbox, Dialog, Empty, ErrorNotice, Field, Loading, Notice, P
 import { PassMeter, StatusTag } from "../components/PassMeter.tsx";
 import { useDebounced } from "../lib/hooks.ts";
 import { CHANNEL_LABEL, formatDay, formatMoney, formatWhen, LEAD_LABEL, passLeftLabel } from "../lib/format.ts";
+import { t } from "../i18n/index.ts";
 
 type Filter = "all" | "unread" | "mine" | "leads";
 
@@ -45,10 +46,10 @@ function ChannelStrip() {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
       {data.channels.map((c) => (
-        <span key={c.channel} className="flex items-center gap-1.5" title={c.note}>
+        <span key={c.channel} className="flex items-center gap-1.5" title={t(c.note)}>
           <span aria-hidden="true" className={`h-2 w-2 rounded-full ${c.connected ? "bg-ok" : "border border-field"}`} />
           <span className="font-semibold">{CHANNEL_LABEL[c.channel]}</span>
-          <span className="text-muted">{c.connected ? c.account : "not connected"}</span>
+          <span className="text-muted">{c.connected ? c.account : t("not connected")}</span>
         </span>
       ))}
     </div>
@@ -70,9 +71,9 @@ function SimulateDialog({ onClose, onCreated }: { onClose: () => void; onCreated
   });
   const fields = send.error instanceof ApiError ? send.error.fields : {};
   return (
-    <Dialog title="Demo: simulate an incoming message" onClose={onClose}>
-      <Notice kind="info" title="For demonstrations only">
-        WhatsApp and Instagram are not connected yet. This adds a message as if a person had written to the studio.
+    <Dialog title={t("Demo: simulate an incoming message")} onClose={onClose}>
+      <Notice kind="info" title={t("For demonstrations only")}>
+        {t("WhatsApp and Instagram are not connected yet. This adds a message as if a person had written to the studio.")}
       </Notice>
       <form
         className="flex flex-col gap-4"
@@ -82,30 +83,30 @@ function SimulateDialog({ onClose, onCreated }: { onClose: () => void; onCreated
         }}
       >
         <div className="flex flex-wrap gap-4">
-          <Field label="Messenger">
+          <Field label={t("Messenger")}>
             {(id) => (
               <select id={id} className="control" value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as Channel })}>
-                <option value="WHATSAPP">WhatsApp</option>
-                <option value="INSTAGRAM">Instagram</option>
-                <option value="TELEGRAM">Telegram</option>
+                <option value="WHATSAPP">{t("WhatsApp")}</option>
+                <option value="INSTAGRAM">{t("Instagram")}</option>
+                <option value="TELEGRAM">{t("Telegram")}</option>
               </select>
             )}
           </Field>
-          <Field label="Name" error={fields.name}>
+          <Field label={t("Name")} error={fields.name}>
             {(id) => <input id={id} className="control" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
           </Field>
         </div>
-        <Field label="Phone (optional)" hint="If it matches a client, the chat is linked to them automatically.">
+        <Field label={t("Phone (optional)")} hint={t("If it matches a client, the chat is linked to them automatically.")}>
           {(id, d) => <input id={id} aria-describedby={d} className="control" placeholder="+7 701 555 24 18" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />}
         </Field>
-        <Field label="Message" error={fields.text}>
+        <Field label={t("Message")} error={fields.text}>
           {(id) => <textarea id={id} className="control" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />}
         </Field>
         {send.error && !Object.keys(fields).length && <ErrorNotice error={send.error} />}
         <div className="flex justify-end gap-2.5">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button type="submit" variant="primary" disabled={send.isPending}>
-            Add message
+            {t("Add message")}
           </Button>
         </div>
       </form>
@@ -118,8 +119,9 @@ function NewClientDialog({ conversation, onClose }: { conversation: Conversation
   const [fullName, setFullName] = useState(conversation.displayName.startsWith("+") ? "" : conversation.displayName);
   const [phone, setPhone] = useState(conversation.phone ?? "");
   const [trial, setTrial] = useState(true);
+  const [consent, setConsent] = useState(false);
   const create = useMutation({
-    mutationFn: () => api(`/inbox/conversations/${conversation.id}/client`, { method: "POST", body: { fullName, phone, trial } }),
+    mutationFn: () => api(`/inbox/conversations/${conversation.id}/client`, { method: "POST", body: { fullName, phone, trial, consent } }),
     onSuccess: async () => {
       await Promise.all([refreshInbox(queryClient), queryClient.invalidateQueries({ queryKey: ["clients"] })]);
       onClose();
@@ -136,7 +138,7 @@ function NewClientDialog({ conversation, onClose }: { conversation: Conversation
   });
 
   return (
-    <Dialog title="Create a client from this chat" onClose={onClose}>
+    <Dialog title={t("Create a client from this chat")} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -144,25 +146,31 @@ function NewClientDialog({ conversation, onClose }: { conversation: Conversation
           create.mutate();
         }}
       >
-        <Field label="Full name" error={err?.fields.fullName}>
+        <Field label={t("Full name")} error={err?.fields.fullName}>
           {(id) => <input id={id} className="control" value={fullName} onChange={(e) => setFullName(e.target.value)} />}
         </Field>
-        <Field label="Phone" error={err?.fields.phone} hint={conversation.phone ? undefined : "Ask the person for their number in the chat."}>
+        <Field label={t("Phone")} error={err?.fields.phone} hint={conversation.phone ? undefined : t("Ask the person for their number in the chat.")}>
           {(id, d) => <input id={id} aria-describedby={d} className="control" value={phone} onChange={(e) => setPhone(e.target.value)} />}
         </Field>
-        <Checkbox label="Coming for a trial lesson" checked={trial} onChange={(e) => setTrial(e.target.checked)} />
-        <p className="m-0 text-[13px] text-muted">The source will be set to {CHANNEL_LABEL[conversation.channel]}, so marketing reports count this client correctly.</p>
+        <Checkbox label={t("Coming for a trial lesson")} checked={trial} onChange={(e) => setTrial(e.target.checked)} />
+        <Checkbox label={t("The client agreed to the processing of personal data")} checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        {err?.fields.consent && (
+          <span role="alert" className="text-[13px] text-bad">
+            {err.fields.consent}
+          </span>
+        )}
+        <p className="m-0 text-[13px] text-muted">{t("The source will be set to")} {CHANNEL_LABEL[conversation.channel]}{t(", so marketing reports count this client correctly.")}</p>
         {err && !Object.keys(err.fields).length && <ErrorNotice error={err} />}
         <div className="flex flex-wrap justify-end gap-2.5">
           {existingId ? (
             <Button variant="primary" onClick={() => link.mutate()} disabled={link.isPending}>
-              <Link2 size={16} aria-hidden="true" /> Link chat to the existing client
+              <Link2 size={16} aria-hidden="true" /> {t("Link chat to the existing client")}
             </Button>
           ) : (
             <>
-              <Button onClick={onClose}>Cancel</Button>
+              <Button onClick={onClose}>{t("Cancel")}</Button>
               <Button type="submit" variant="primary" disabled={create.isPending}>
-                Create client
+                {t("Create client")}
               </Button>
             </>
           )}
@@ -189,11 +197,11 @@ function LinkClientDialog({ conversation, onClose }: { conversation: Conversatio
     },
   });
   return (
-    <Dialog title="Link to an existing client" onClose={onClose}>
+    <Dialog title={t("Link to an existing client")} onClose={onClose}>
       <label className="relative block">
-        <span className="sr-only">Search clients</span>
+        <span className="sr-only">{t("Search clients")}</span>
         <Search size={16} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-        <input className="control !pl-9" placeholder="Name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="control !pl-9" placeholder={t("Name or phone")} value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       <ErrorNotice error={link.error} />
       <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
@@ -203,11 +211,11 @@ function LinkClientDialog({ conversation, onClose }: { conversation: Conversatio
               <span className="font-semibold">{c.fullName}</span> <span className="text-muted">{c.phone}</span>
             </span>
             <Button onClick={() => link.mutate(c.id)} disabled={link.isPending}>
-              Link
+              {t("Link")}
             </Button>
           </li>
         ))}
-        {results.data && !results.data.clients.length && <Empty>No clients match.</Empty>}
+        {results.data && !results.data.clients.length && <Empty>{t("No clients match.")}</Empty>}
       </ul>
     </Dialog>
   );
@@ -299,12 +307,12 @@ function Thread({ conversationId }: { conversationId: number }) {
               <ChannelTag channel={c.channel} />
             </div>
             <span className="text-xs text-muted">
-              {[c.username && `@${c.username}`, c.phone].filter(Boolean).join(" · ") || "No phone number yet"}
+              {[c.username && `@${c.username}`, c.phone].filter(Boolean).join(" · ") || t("No phone number yet")}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted">Status</span>
+              <span className="text-muted">{t("Status")}</span>
               <select className="control !h-8 !w-36 !text-[13px]" value={c.status} onChange={(e) => patch.mutate({ status: e.target.value as LeadStatus })}>
                 {(Object.keys(LEAD_LABEL) as LeadStatus[]).map((s) => (
                   <option key={s} value={s}>
@@ -314,13 +322,13 @@ function Thread({ conversationId }: { conversationId: number }) {
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted">Handled by</span>
+              <span className="text-muted">{t("Handled by")}</span>
               <select
                 className="control !h-8 !w-32 !text-[13px]"
                 value={c.assigneeId ?? ""}
                 onChange={(e) => patch.mutate({ assigneeId: e.target.value ? Number(e.target.value) : null })}
               >
-                <option value="">Nobody</option>
+                <option value="">{t("Nobody")}</option>
                 {lookups.data?.frontDesk.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}
@@ -343,17 +351,17 @@ function Thread({ conversationId }: { conversationId: number }) {
                 <StatusTag status={c.client.pass.status} />
               </>
             ) : (
-              <span className="text-muted">No pass yet</span>
+              <span className="text-muted">{t("No pass yet")}</span>
             )}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
-            <span className="text-muted">Not linked to a client.</span>
+            <span className="text-muted">{t("Not linked to a client.")}</span>
             <Button className="!py-1" onClick={() => setDialog("new-client")}>
-              <UserPlus size={15} aria-hidden="true" /> Create client
+              <UserPlus size={15} aria-hidden="true" /> {t("Create client")}
             </Button>
             <Button className="!py-1" onClick={() => setDialog("link")}>
-              <Link2 size={15} aria-hidden="true" /> Link existing
+              <Link2 size={15} aria-hidden="true" /> {t("Link existing")}
             </Button>
           </div>
         )}
@@ -373,7 +381,7 @@ function Thread({ conversationId }: { conversationId: number }) {
             <span className="text-[11px] text-muted">
               {formatWhen(m.createdAt)}
               {m.sentBy ? ` · ${m.sentBy.name}` : ""}
-              {DELIVERY_NOTE[m.status] ? ` · ${DELIVERY_NOTE[m.status]}` : ""}
+              {DELIVERY_NOTE[m.status] ? ` · ${t(DELIVERY_NOTE[m.status]!)}` : ""}
               {m.status === "FAILED" && m.error ? `: ${m.error}` : ""}
             </span>
           </div>
@@ -389,23 +397,23 @@ function Thread({ conversationId }: { conversationId: number }) {
         }}
       >
         <div className="flex flex-wrap gap-1.5">
-          {TEMPLATES.map((t) => (
+          {TEMPLATES.map((tpl) => (
             <button
-              key={t.label}
+              key={tpl.label}
               type="button"
-              onClick={() => setText(t.text(c, passTypes.data?.passTypes ?? []))}
+              onClick={() => setText(tpl.text(c, passTypes.data?.passTypes ?? []))}
               className="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-medium hover:bg-hover"
             >
-              {t.label}
+              {t(tpl.label)}
             </button>
           ))}
         </div>
         <div className="flex items-end gap-2">
           <label className="flex-1">
-            <span className="sr-only">Reply</span>
+            <span className="sr-only">{t("Reply")}</span>
             <textarea
               className="control !h-[64px]"
-              placeholder={`Reply in ${CHANNEL_LABEL[c.channel]}…`}
+              placeholder={t("Reply in {channel}…", { channel: CHANNEL_LABEL[c.channel] })}
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
@@ -416,7 +424,7 @@ function Thread({ conversationId }: { conversationId: number }) {
               }}
             />
           </label>
-          <Button type="submit" variant="primary" disabled={!text.trim() || send.isPending} aria-label="Send">
+          <Button type="submit" variant="primary" disabled={!text.trim() || send.isPending} aria-label={t("Send")}>
             <Send size={16} aria-hidden="true" />
           </Button>
         </div>
@@ -452,11 +460,11 @@ export function InboxPage() {
   return (
     <>
       <PageHeader
-        title="Inbox"
+        title={t("Inbox")}
         subtitle={<ChannelStrip />}
         actions={
           <Button onClick={() => setSimulating(true)}>
-            <FlaskConical size={16} aria-hidden="true" /> Demo message
+            <FlaskConical size={16} aria-hidden="true" /> {t("Demo message")}
           </Button>
         }
       />
@@ -466,33 +474,33 @@ export function InboxPage() {
             <div className="flex flex-col gap-2.5 border-b border-rule px-4 pt-3 pb-2">
               <div className="flex gap-2">
                 <label className="relative block flex-1">
-                  <span className="sr-only">Search chats</span>
+                  <span className="sr-only">{t("Search chats")}</span>
                   <Search size={15} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" />
-                  <input className="control !h-9 !pl-8" placeholder="Name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <input className="control !h-9 !pl-8" placeholder={t("Name or phone")} value={q} onChange={(e) => setQ(e.target.value)} />
                 </label>
-                <select aria-label="Messenger" className="control !h-9 !w-[118px]" value={channel} onChange={(e) => setChannel(e.target.value as "" | Channel)}>
-                  <option value="">All</option>
-                  <option value="TELEGRAM">Telegram</option>
-                  <option value="WHATSAPP">WhatsApp</option>
-                  <option value="INSTAGRAM">Instagram</option>
+                <select aria-label={t("Messenger")} className="control !h-9 !w-[118px]" value={channel} onChange={(e) => setChannel(e.target.value as "" | Channel)}>
+                  <option value="">{t("All")}</option>
+                  <option value="TELEGRAM">{t("Telegram")}</option>
+                  <option value="WHATSAPP">{t("WhatsApp")}</option>
+                  <option value="INSTAGRAM">{t("Instagram")}</option>
                 </select>
               </div>
               <Tabs
-                label="Show chats"
+                label={t("Show chats")}
                 value={filter}
                 onChange={setFilter}
                 items={[
-                  { value: "all", label: "All" },
-                  { value: "unread", label: "Unread" },
-                  { value: "leads", label: "Open leads" },
-                  { value: "mine", label: "Mine" },
+                  { value: "all", label: t("All") },
+                  { value: "unread", label: t("Unread") },
+                  { value: "leads", label: t("Open leads") },
+                  { value: "mine", label: t("Mine") },
                 ]}
               />
             </div>
             <ErrorNotice error={error} />
             <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0">
               {isLoading && <Loading />}
-              {data && !data.conversations.length && <Empty>No chats here.</Empty>}
+              {data && !data.conversations.length && <Empty>{t("No chats here.")}</Empty>}
               {data?.conversations.map((c) => (
                 <li key={c.id}>
                   <button
@@ -509,7 +517,7 @@ export function InboxPage() {
                     </span>
                     <span className="flex items-center gap-2">
                       <span className={`min-w-0 flex-1 truncate text-[13px] ${c.unread ? "text-ink" : "text-muted"}`}>
-                        {c.lastMessage?.direction === "OUT" ? "You: " : ""}
+                        {c.lastMessage?.direction === "OUT" ? t("You: ") : ""}
                         {c.lastMessage?.text}
                       </span>
                       {c.unread > 0 && (
@@ -532,15 +540,15 @@ export function InboxPage() {
             {selected ? (
               <>
                 <button type="button" onClick={() => navigate("/inbox")} className="cursor-pointer border-0 border-b border-rule bg-paper px-5 py-2 text-left text-[13px] text-muted md:hidden">
-                  ← All chats
+                  {t("← All chats")}
                 </button>
                 <Thread key={selected} conversationId={selected} />
               </>
             ) : (
               <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted">
-                Choose a chat on the left.
+                {t("Choose a chat on the left.")}
                 <br />
-                Messages from Telegram, WhatsApp and Instagram arrive here.
+                {t("Messages from Telegram, WhatsApp and Instagram arrive here.")}
               </div>
             )}
           </div>

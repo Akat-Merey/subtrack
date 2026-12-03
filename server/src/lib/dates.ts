@@ -90,3 +90,10 @@ export function startOfWeek(day: Day): Day {
 }
 
 export const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+const RU_MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+
+/** "2026-12-05" → "5 декабря", for messages to clients. */
+export function formatDayRu(day: Day): string {
+  return `${Number(day.slice(8, 10))} ${RU_MONTHS[Number(day.slice(5, 7)) - 1]}`;
+}

@@ -5,6 +5,7 @@ import { prisma } from "../db.ts";
 import { config } from "../config.ts";
 import { AppError } from "../lib/errors.ts";
 import { COOKIE_NAME, currentUser, requireAuth, signToken } from "../middleware/auth.ts";
+import { loginLimiter } from "../middleware/security.ts";
 
 export const authRouter = Router();
 
@@ -22,12 +23,20 @@ const publicUser = (u: { id: number; name: string; email: string; role: string }
 
 authRouter.post("/login", async (req, res) => {
   const { email, password } = loginBody.parse(req.body);
+  const ip = req.ip ?? "unknown";
+  const wait = loginLimiter.retryAfter(ip, email);
+  if (wait > 0) {
+    res.setHeader("Retry-After", String(wait));
+    throw new AppError(429, "TOO_MANY_ATTEMPTS", `Too many wrong passwords. Try again in ${Math.ceil(wait / 60)} min.`);
+  }
   const user = await prisma.user.findUnique({ where: { email } });
   // Same message for a wrong email and a wrong password, so nobody can check which emails exist.
   const ok = user && user.active && (await bcrypt.compare(password, user.passwordHash));
   if (!user || !ok) {
+    loginLimiter.fail(ip, email);
     throw new AppError(401, "BAD_CREDENTIALS", "Wrong email or password.");
   }
+  loginLimiter.succeed(ip, email);
   res.cookie(COOKIE_NAME, signToken({ id: user.id, role: user.role }), {
     httpOnly: true, // JavaScript in the browser cannot read the token
     sameSite: "lax",

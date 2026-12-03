@@ -1,11 +1,13 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, CalendarDays, CreditCard, LayoutGrid, ListChecks, LogOut, MessagesSquare, ScanLine, Users, UserCog, Wallet } from "lucide-react";
+import { BarChart3, CalendarDays, CreditCard, LayoutGrid, LineChart, ListChecks, LogOut, MessagesSquare, ScanLine, Settings, Users, UserCog, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api } from "../api/client.ts";
 import { useUser, useAuth } from "../auth/AuthContext.tsx";
 import type { Role } from "../api/types.ts";
 import { ROLE_LABEL } from "../lib/format.ts";
+import { t } from "../i18n/index.ts";
+import { LanguageSwitch } from "../i18n/LanguageSwitch.tsx";
 
 interface NavItem {
   to: string;
@@ -24,8 +26,10 @@ const MENU: Record<Role, NavItem[]> = {
     { to: "/pass-types", label: "Passes", icon: CreditCard },
     { to: "/schedule", label: "Schedule", icon: CalendarDays },
     { to: "/marketing", label: "Marketing", icon: BarChart3 },
+    { to: "/reports", label: "Reports", icon: LineChart },
     { to: "/staff", label: "Staff", icon: UserCog },
     { to: "/payroll", label: "Payroll", icon: Wallet },
+    { to: "/settings", label: "Settings", icon: Settings },
   ],
   ADMIN: [
     { to: "/", label: "Dashboard", icon: LayoutGrid },
@@ -78,9 +82,9 @@ export function Layout() {
       <aside className="flex shrink-0 flex-col bg-ink text-nav md:sticky md:top-0 md:h-screen md:w-[216px]">
         <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
           <Mark />
-          <span className="font-display text-[15px] font-medium text-white">SubTrack</span>
+          <span className="font-display text-[15px] font-medium text-white">{t("SubTrack")}</span>
         </div>
-        <nav aria-label="Main" className="flex gap-0.5 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible">
+        <nav aria-label={t("Main")} className="flex gap-0.5 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible">
           {MENU[user.role].map((item) => (
             <NavLink
               key={item.to}
@@ -93,7 +97,7 @@ export function Layout() {
               }
             >
               <item.icon size={17} strokeWidth={1.9} aria-hidden="true" />
-              {item.label}
+              {t(item.label)}
               {item.to === "/inbox" && unreadCount > 0 && (
                 <span className="ml-auto rounded-full bg-saffron px-1.5 text-[11px] leading-[18px] font-bold text-ink" aria-label={`${unreadCount} unread`}>
                   {unreadCount}
@@ -105,12 +109,18 @@ export function Layout() {
         <div className="hidden border-t border-ink-3 px-5 py-4 md:block">
           <div className="text-sm font-semibold text-white">{user.name}</div>
           <div className="text-xs">{ROLE_LABEL[user.role]}</div>
+          <div className="mt-3">
+            <LanguageSwitch dark />
+          </div>
           <button type="button" onClick={onLogout} className="mt-3 flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-[13px] text-nav hover:text-white">
-            <LogOut size={15} aria-hidden="true" /> Log out
+            <LogOut size={15} aria-hidden="true" /> {t("Log out")}
           </button>
         </div>
+        <div className="mx-6 mb-2 md:hidden">
+          <LanguageSwitch dark />
+        </div>
         <button type="button" onClick={onLogout} className="mx-3 mb-3 flex cursor-pointer items-center gap-2 border-0 bg-transparent px-3 text-[13px] text-nav md:hidden">
-          <LogOut size={15} aria-hidden="true" /> Log out ({user.name})
+          <LogOut size={15} aria-hidden="true" /> {t("Log out")} ({user.name})
         </button>
       </aside>
       <main className="min-w-0 flex-1">

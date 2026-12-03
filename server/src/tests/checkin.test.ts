@@ -17,6 +17,7 @@ const pass = (over: Partial<PassView>): PassView => ({
   maxFreezeDays: 14,
   freezes: [],
   classTypeIds: [],
+  classNames: [],
   status: "ACTIVE",
   sessionsLeft: 6,
   daysLeft: 15,

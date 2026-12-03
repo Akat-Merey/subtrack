@@ -7,7 +7,8 @@ import type { CallListItem, Lookups, Task } from "../api/types.ts";
 import { useUser } from "../auth/AuthContext.tsx";
 import { Button, Dialog, Empty, ErrorNotice, Field, Loading, PageBody, PageHeader, Panel, Tabs } from "../components/ui.tsx";
 import { Tag } from "../components/PassMeter.tsx";
-import { addDays, formatDay, todayInStudio } from "../lib/format.ts";
+import { addDays, attentionText, formatDay, todayInStudio } from "../lib/format.ts";
+import { t as tr } from "../i18n/index.ts";
 
 type Filter = "open" | "done" | "all";
 
@@ -23,10 +24,10 @@ function Progress({ value, target }: { value: number; target: number }) {
 
 function dueLabel(t: Task) {
   const today = todayInStudio();
-  if (t.status === "DONE") return <span className="text-muted">Done {t.completedAt ? formatDay(todayInStudio(new Date(t.completedAt))) : ""}</span>;
-  if (t.overdue) return <Tag tone="warn">Overdue · {formatDay(t.dueOn)}</Tag>;
-  if (t.dueOn === today) return <span className="font-semibold">Today</span>;
-  if (t.dueOn === addDays(today, 1)) return <span>Tomorrow</span>;
+  if (t.status === "DONE") return <span className="text-muted">{tr("Done")} {t.completedAt ? formatDay(todayInStudio(new Date(t.completedAt))) : ""}</span>;
+  if (t.overdue) return <Tag tone="warn">{tr("Overdue ·")} {formatDay(t.dueOn)}</Tag>;
+  if (t.dueOn === today) return <span className="font-semibold">{tr("Today")}</span>;
+  if (t.dueOn === addDays(today, 1)) return <span>{tr("Tomorrow")}</span>;
   return <span>{formatDay(t.dueOn, true)}</span>;
 }
 
@@ -47,7 +48,7 @@ export function TaskRow({ task, canEdit, canDelete }: { task: Task; canEdit: boo
       <button
         type="button"
         disabled={!canEdit || update.isPending}
-        aria-label={done ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+        aria-label={done ? tr("Mark \"{title}\" as not done", { title: task.title }) : tr("Mark \"{title}\" as done", { title: task.title })}
         aria-pressed={done}
         onClick={() => update.mutate({ status: done ? "OPEN" : "DONE" })}
         className={`flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-[3px] border ${done ? "border-ink bg-ink text-white" : "border-field bg-paper"} disabled:cursor-default`}
@@ -64,7 +65,7 @@ export function TaskRow({ task, canEdit, canDelete }: { task: Task; canEdit: boo
       {task.target !== null && (
         <span className="flex shrink-0 items-center gap-2">
           {canEdit && !done && (
-            <Button aria-label="One less" className="!h-7 !w-7 !p-0" disabled={task.progress === 0 || update.isPending} onClick={() => update.mutate({ progress: task.progress - 1 })}>
+            <Button aria-label={tr("One less")} className="!h-7 !w-7 !p-0" disabled={task.progress === 0 || update.isPending} onClick={() => update.mutate({ progress: task.progress - 1 })}>
               <Minus size={14} />
             </Button>
           )}
@@ -73,7 +74,7 @@ export function TaskRow({ task, canEdit, canDelete }: { task: Task; canEdit: boo
             {task.progress} / {task.target}
           </span>
           {canEdit && !done && (
-            <Button aria-label="One more" className="!h-7 !w-7 !p-0" disabled={update.isPending} onClick={() => update.mutate({ progress: task.progress + 1 })}>
+            <Button aria-label={tr("One more")} className="!h-7 !w-7 !p-0" disabled={update.isPending} onClick={() => update.mutate({ progress: task.progress + 1 })}>
               <Plus size={14} />
             </Button>
           )}
@@ -82,11 +83,11 @@ export function TaskRow({ task, canEdit, canDelete }: { task: Task; canEdit: boo
       <span className="w-[104px] shrink-0 text-[13px]">{dueLabel(task)}</span>
       {canDelete && (
         <Button
-          aria-label={`Delete "${task.title}"`}
+          aria-label={tr("Delete \"{title}\"", { title: task.title })}
           variant="danger"
           className="!h-8 !w-8 !p-0"
           disabled={remove.isPending}
-          onClick={() => window.confirm(`Delete the task "${task.title}"?`) && remove.mutate()}
+          onClick={() => window.confirm(tr("Delete the task \"{title}\"?", { title: task.title })) && remove.mutate()}
         >
           <Trash2 size={15} />
         </Button>
@@ -127,7 +128,7 @@ function NewTaskDialog({ onClose }: { onClose: () => void }) {
   const fields = create.error instanceof ApiError ? create.error.fields : {};
 
   return (
-    <Dialog title="New task" onClose={onClose}>
+    <Dialog title={tr("New task")} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -135,37 +136,37 @@ function NewTaskDialog({ onClose }: { onClose: () => void }) {
           create.mutate();
         }}
       >
-        <Field label="Task" error={fields.title}>
-          {(id, d) => <input id={id} aria-describedby={d} className="control" placeholder="e.g. Call 50 clients about the new class" value={form.title} onChange={set("title")} />}
+        <Field label={tr("Task")} error={fields.title}>
+          {(id, d) => <input id={id} aria-describedby={d} className="control" placeholder={tr("e.g. Call 50 clients about the new class")} value={form.title} onChange={set("title")} />}
         </Field>
         <div className="flex flex-wrap gap-4">
-          <Field label="Who does it" error={fields.assigneeId}>
+          <Field label={tr("Who does it")} error={fields.assigneeId}>
             {(id) => (
               <select id={id} className="control" value={form.assigneeId || admins.find((a) => a.role === "ADMIN")?.id || ""} onChange={set("assigneeId")}>
                 {admins.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
-                    {a.role === "OWNER" ? " (owner)" : ""}
+                    {a.role === "OWNER" ? tr(" (owner)") : ""}
                   </option>
                 ))}
               </select>
             )}
           </Field>
-          <Field label="Due" error={fields.dueOn}>
+          <Field label={tr("Due")} error={fields.dueOn}>
             {(id) => <input id={id} type="date" className="control" value={form.dueOn} onChange={set("dueOn")} />}
           </Field>
         </div>
-        <Field label="Target (optional)" hint="A number to count towards, e.g. 50 calls. Leave empty for a simple to-do." error={fields.target}>
+        <Field label={tr("Target (optional)")} hint={tr("A number to count towards, e.g. 50 calls. Leave empty for a simple to-do.")} error={fields.target}>
           {(id, d) => <input id={id} aria-describedby={d} type="number" min={1} className="control max-w-[160px]" value={form.target} onChange={set("target")} />}
         </Field>
-        <Field label="Notes (optional)" error={fields.notes}>
+        <Field label={tr("Notes (optional)")} error={fields.notes}>
           {(id) => <textarea id={id} className="control" value={form.notes} onChange={set("notes")} />}
         </Field>
         {create.error && !Object.keys(fields).length && <ErrorNotice error={create.error} />}
         <div className="flex justify-end gap-2.5">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{tr("Cancel")}</Button>
           <Button type="submit" variant="primary" disabled={create.isPending}>
-            Create task
+            {tr("Create task")}
           </Button>
         </div>
       </form>
@@ -174,7 +175,7 @@ function NewTaskDialog({ onClose }: { onClose: () => void }) {
 }
 
 function reason(it: CallListItem) {
-  if (it.kind === "ENDING_SOON") return `Ending soon · ${it.detail}`;
+  if (it.kind === "ENDING_SOON") return `${tr("Ending soon")} · ${attentionText(it)}`;
   if (it.kind === "EXPIRED") return "Pass expired, not renewed";
   return "Came for a trial, no pass yet";
 }
@@ -183,12 +184,12 @@ function reason(it: CallListItem) {
 export function CallList() {
   const { data, isLoading, error } = useQuery({ queryKey: ["call-list"], queryFn: () => api<{ items: CallListItem[] }>("/tasks/call-list") });
   return (
-    <Panel title="Who to contact today" action={data && <span className="text-[13px] text-muted">{data.items.length} clients</span>}>
+    <Panel title={tr("Who to contact today")} action={data && <span className="text-[13px] text-muted">{data.items.length} {tr("clients")}</span>}>
       <ErrorNotice error={error} />
       {isLoading ? (
         <Loading />
       ) : !data?.items.length ? (
-        <Empty>Nobody to call today.</Empty>
+        <Empty>{tr("Nobody to call today.")}</Empty>
       ) : (
         <ul className="m-0 max-h-[520px] list-none overflow-y-auto p-0">
           {data.items.map((it) => (
@@ -197,7 +198,7 @@ export function CallList() {
                 <Link to={`/clients/${it.clientId}`} className="link text-sm">
                   {it.client}
                 </Link>
-                <span className="text-xs text-muted">{reason(it)}</span>
+                <span className="text-xs text-muted">{tr(reason(it))}</span>
               </div>
               <a href={it.telUrl} className="inline-flex h-8 w-8 items-center justify-center rounded border border-field hover:bg-hover" aria-label={`Call ${it.client}`}>
                 <Phone size={15} aria-hidden="true" />
@@ -207,7 +208,7 @@ export function CallList() {
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex h-8 w-8 items-center justify-center rounded border border-field hover:bg-hover"
-                aria-label={`Write to ${it.client} on WhatsApp`}
+                aria-label={tr("Write to {name} on WhatsApp", { name: it.client })}
               >
                 <MessageCircle size={15} aria-hidden="true" />
               </a>
@@ -237,12 +238,12 @@ export function TasksPage() {
   return (
     <>
       <PageHeader
-        title={isOwner ? "Tasks" : "My tasks"}
-        subtitle={data ? `${open.length} open${open.some((t) => t.overdue) ? `, ${open.filter((t) => t.overdue).length} overdue` : ""}` : undefined}
+        title={isOwner ? tr("Tasks") : tr("My tasks")}
+        subtitle={data ? tr("{n} open", { n: open.length }) + (open.some((t) => t.overdue) ? ", " + tr("{n} overdue", { n: open.filter((t) => t.overdue).length }) : "") : undefined}
         actions={
           isOwner && (
             <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus size={16} aria-hidden="true" /> New task
+              <Plus size={16} aria-hidden="true" /> {tr("New task")}
             </Button>
           )
         }
@@ -252,20 +253,20 @@ export function TasksPage() {
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <Tabs
-                label="Show tasks"
+                label={tr("Show tasks")}
                 value={filter}
                 onChange={setFilter}
                 items={[
-                  { value: "open", label: "Open" },
-                  { value: "done", label: "Done" },
-                  { value: "all", label: "All" },
+                  { value: "open", label: tr("Open") },
+                  { value: "done", label: tr("Done") },
+                  { value: "all", label: tr("All") },
                 ]}
               />
               {isOwner && (
                 <label className="flex items-center gap-2 text-[13px]">
-                  <span className="text-muted">Person</span>
+                  <span className="text-muted">{tr("Person")}</span>
                   <select className="control !h-9 !w-44" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-                    <option value="">Everyone</option>
+                    <option value="">{tr("Everyone")}</option>
                     {lookups.data?.frontDesk.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
@@ -280,7 +281,7 @@ export function TasksPage() {
               {isLoading ? (
                 <Loading />
               ) : !data?.tasks.length ? (
-                <Empty>{filter === "open" ? "No open tasks." : "No tasks here."}</Empty>
+                <Empty>{filter === "open" ? tr("No open tasks.") : tr("No tasks here.")}</Empty>
               ) : (
                 <ul className="m-0 list-none p-0">
                   {data.tasks.map((t) => (

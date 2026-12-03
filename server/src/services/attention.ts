@@ -10,6 +10,9 @@ export interface AttentionItem {
   client: string;
   phone: string;
   detail: string;
+  /** numbers behind `detail`, so the interface can write it in its own language */
+  sessionsLeft: number | null;
+  daysLeft: number | null;
 }
 
 /**
@@ -17,11 +20,11 @@ export interface AttentionItem {
  * without a renewal, and trial clients who have not bought a pass yet.
  */
 export async function attentionList(day = today()): Promise<AttentionItem[]> {
-  const clients = await prisma.client.findMany({ include: { passes: { include: passInclude } } });
+  const clients = await prisma.client.findMany({ where: { anonymizedAt: null }, include: { passes: { include: passInclude } } });
   const items: AttentionItem[] = [];
   for (const c of clients) {
     const pass = currentPass(c.passes.map((p) => toPassView(p, day)));
-    const base = { clientId: c.id, client: c.fullName, phone: c.phone };
+    const base = { clientId: c.id, client: c.fullName, phone: c.phone, sessionsLeft: pass?.sessionsLeft ?? null, daysLeft: pass?.daysLeft ?? null };
     if (pass?.status === "ENDING_SOON") {
       const detail =
         pass.sessionsLeft !== null && pass.sessionsLeft <= 1
