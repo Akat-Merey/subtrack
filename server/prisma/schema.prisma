@@ -72,10 +72,14 @@ model Client {
   anonymizedAt  DateTime?
   // set for clients brought in from the studio's old Excel list, so they do not count as new clients
   importedAt    DateTime?
+  // secret part of the client's personal link to the client app (/my/<token>); null = no link yet
+  portalToken   String?       @unique
 
-  passes        Pass[]
-  visits        Visit[]
-  conversations Conversation[]
+  passes          Pass[]
+  visits          Visit[]
+  conversations   Conversation[]
+  bookings        Booking[]
+  paymentRequests PaymentRequest[]
 
   @@index([fullName])
 }
@@ -125,6 +129,7 @@ model PassType {
   // empty list = the pass covers every class type
   classTypes ClassType[]
   passes     Pass[]
+  paymentRequests PaymentRequest[]
 }
 
 enum PaymentMethod {
@@ -189,6 +194,7 @@ model ClassSession {
   teacher   User      @relation("SessionTeacher", fields: [teacherId], references: [id])
   hall      Hall      @relation(fields: [hallId], references: [id])
   visits    Visit[]
+  bookings  Booking[]
 
   @@index([startsAt])
   @@index([teacherId, startsAt])
@@ -405,4 +411,41 @@ model StudioSettings {
   // the studio's own Kaspi QR picture (data URL), shown when selling a pass
   kaspiQr          String?
   updatedAt        DateTime  @updatedAt
+}
+
+// A place a client reserved in a class from the client app. Cancelling deletes the row.
+model Booking {
+  id        Int      @id @default(autoincrement())
+  clientId  Int
+  sessionId Int
+  createdAt DateTime @default(now())
+
+  client  Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  session ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, sessionId])
+  @@index([sessionId])
+}
+
+enum PaymentRequestStatus {
+  PENDING
+  DONE
+  DECLINED
+}
+
+// "I paid with Kaspi" from the client app. An admin checks the payment and sells the pass.
+model PaymentRequest {
+  id         Int                  @id @default(autoincrement())
+  clientId   Int
+  passTypeId Int
+  amount     Int
+  status     PaymentRequestStatus @default(PENDING)
+  passId     Int?
+  createdAt  DateTime             @default(now())
+  handledAt  DateTime?
+
+  client   Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  passType PassType @relation(fields: [passTypeId], references: [id])
+
+  @@index([status, createdAt])
 }

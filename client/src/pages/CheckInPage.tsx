@@ -215,7 +215,7 @@ export function CheckInPage() {
                   <select className="control" value={effectiveSessionId ?? ""} onChange={(e) => setSessionId(Number(e.target.value))}>
                     {list.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.time} · {s.classType} · {s.teacher} · {s.hall} ({s.booked}/{s.capacity})
+                        {s.time} · {s.classType} · {s.teacher} · {s.hall} ({s.booked}/{s.capacity}){s.appBookings ? ` · ${t("{n} booked in app", { n: s.appBookings })}` : ""}
                       </option>
                     ))}
                   </select>

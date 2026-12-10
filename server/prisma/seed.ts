@@ -19,6 +19,8 @@ function rand() {
 const pick = <T>(list: T[]) => list[Math.floor(rand() * list.length)];
 
 async function wipe() {
+  await prisma.booking.deleteMany();
+  await prisma.paymentRequest.deleteMany();
   await prisma.reminder.deleteMany();
   await prisma.studioSettings.deleteMany();
   await prisma.message.deleteMany();
@@ -354,6 +356,35 @@ async function main() {
       { month: monthStart(-2), source: "INSTAGRAM", amount: 70000 },
     ],
   });
+
+  // ---------------------------------------------------------------- a sample Kaspi QR picture (not a real payment code)
+  const cells: string[] = [];
+  for (let y = 0; y < 21; y++) {
+    for (let x = 0; x < 21; x++) {
+      const finder = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+      const on = finder ? !(x % 6 === 0 || y % 6 === 0 || x === 20 || y === 20) !== ((x % 7 >= 2 && x % 7 <= 4 && y % 7 >= 2 && y % 7 <= 4) || x % 7 === 1 || y % 7 === 1 || x % 7 === 5 || y % 7 === 5) : rand() > 0.5;
+      if (on) cells.push(`<rect x="${x + 2}" y="${y + 2}" width="1" height="1"/>`);
+    }
+  }
+  const qrSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 29"><rect width="25" height="29" fill="#fff"/><g fill="#111">${cells.join("")}</g><text x="12.5" y="27.3" font-size="2.4" text-anchor="middle" font-family="Arial" fill="#c00">DEMO QR</text></svg>`;
+  await prisma.studioSettings.upsert({
+    where: { id: 1 },
+    create: { id: 1, kaspiQr: `data:image/svg+xml;base64,${Buffer.from(qrSvg).toString("base64")}` },
+    update: { kaspiQr: `data:image/svg+xml;base64,${Buffer.from(qrSvg).toString("base64")}` },
+  });
+
+  // ---------------------------------------------------------------- client app demo: a fixed link and two bookings
+  const demoPass = await prisma.pass.findFirst({
+    where: { kind: "SESSIONS", endsOn: { gte: toDbDate(addDays(day, 10)) }, client: { consentAt: { not: null } }, passType: { classTypes: { none: {} } } },
+    orderBy: { sessionsUsed: "asc" },
+  });
+  if (demoPass) {
+    await prisma.client.update({ where: { id: demoPass.clientId }, data: { portalToken: "demo-client-link" } });
+    const upcoming = await prisma.classSession.findMany({ where: { startsAt: { gt: now } }, orderBy: { startsAt: "asc" }, take: 6 });
+    for (const s of [upcoming[1], upcoming[4]].filter(Boolean)) {
+      await prisma.booking.create({ data: { clientId: demoPass.clientId, sessionId: s.id } });
+    }
+  }
 
   const counts = await Promise.all([prisma.client.count(), prisma.pass.count(), prisma.visit.count(), prisma.classSession.count()]);
   console.log(`Seeded: ${counts[0]} clients, ${counts[1]} passes, ${counts[2]} visits, ${counts[3]} classes.`);

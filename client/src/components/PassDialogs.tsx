@@ -40,17 +40,22 @@ export function SellPassDialog({
   clientName,
   onClose,
   onSold,
+  initialTypeId = null,
+  initialMethod = "CASH",
 }: {
   clientId: number;
   clientName: string;
   onClose: () => void;
   onSold?: (pass: Pass) => void;
+  /** preselected pass type and payment, e.g. from a Kaspi payment request sent from the client app */
+  initialTypeId?: number | null;
+  initialMethod?: PaymentMethod;
 }) {
   const refresh = useRefreshPasses();
   const types = useQuery({ queryKey: ["pass-types"], queryFn: () => api<{ passTypes: PassType[] }>("/pass-types") });
   const onSale = types.data?.passTypes.filter((t) => t.onSale) ?? [];
-  const [typeId, setTypeId] = useState<number | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const [typeId, setTypeId] = useState<number | null>(initialTypeId);
+  const [method, setMethod] = useState<PaymentMethod>(initialMethod);
   const chosen = onSale.find((t) => t.id === typeId) ?? null;
 
   const sell = useMutation({

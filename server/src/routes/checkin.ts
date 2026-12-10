@@ -15,7 +15,7 @@ checkinRouter.get("/sessions", async (_req, res) => {
   const day = today();
   const sessions = await prisma.classSession.findMany({
     where: { startsAt: { gte: startOfDay(day), lt: startOfDay(addDays(day, 1)) } },
-    include: { classType: true, teacher: true, hall: true, _count: { select: { visits: true } } },
+    include: { classType: true, teacher: true, hall: true, _count: { select: { visits: true, bookings: true } } },
     orderBy: { startsAt: "asc" },
   });
   res.json({
@@ -29,6 +29,7 @@ checkinRouter.get("/sessions", async (_req, res) => {
       hall: s.hall.name,
       capacity: s.capacity,
       booked: s._count.visits,
+      appBookings: s._count.bookings,
     })),
   });
 });

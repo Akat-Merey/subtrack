@@ -111,6 +111,7 @@ scheduleRouter.get("/:id", async (req, res) => {
         include: { client: { include: { passes: { include: passInclude } } }, pass: { include: passInclude } },
         orderBy: { checkedInAt: "asc" },
       },
+      bookings: { include: { client: true }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!session) throw notFound("Class");
@@ -144,5 +145,11 @@ scheduleRouter.get("/:id", async (req, res) => {
         currentPass: currentPass(v.client.passes.map((p) => toPassView(p))),
       };
     }),
+    // places reserved from the client app; checkedIn = the client has already been marked
+    bookings: session.bookings.map((b) => ({
+      clientId: b.clientId,
+      fullName: b.client.fullName,
+      checkedIn: session.visits.some((v) => v.clientId === b.clientId),
+    })),
   });
 });

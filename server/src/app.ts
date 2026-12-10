@@ -19,6 +19,7 @@ import { staffRouter } from "./routes/staff.ts";
 import { tasksRouter } from "./routes/tasks.ts";
 import { settingsRouter } from "./routes/settings.ts";
 import { webhooksRouter } from "./routes/webhooks.ts";
+import { portalRouter } from "./routes/portal.ts";
 
 /** Builds the Express app. Kept separate from index.ts so tests can use it without opening a port. */
 export function createApp() {
@@ -45,6 +46,8 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   // called by Meta (WhatsApp, Instagram), not by a logged-in user; checked by signature
   app.use("/api/webhooks", webhooksRouter);
+  // the client app: opened with a personal link, not a staff login
+  app.use("/api/portal", portalRouter);
 
   // Everything below needs a logged-in user. Each router checks roles itself.
   app.use("/api", requireAuth);

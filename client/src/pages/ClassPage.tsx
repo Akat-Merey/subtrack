@@ -12,6 +12,8 @@ import { t } from "../i18n/index.ts";
 interface ClassDetail {
   session: { id: number; day: string; time: string; endTime: string; classType: string; teacher: string; hall: string; capacity: number; payRule: PayRule | null };
   students: { visitId: number; clientId: number; fullName: string; checkedInAt: string; isTrial: boolean; pass: Pass | null; currentPass: Pass | null }[];
+  /** places reserved from the client app */
+  bookings: { clientId: number; fullName: string; checkedIn: boolean }[];
 }
 
 /** One class and the register of students who came. */
@@ -30,7 +32,7 @@ export function ClassPage() {
       </PageBody>
     );
 
-  const { session, students } = data;
+  const { session, students, bookings } = data;
   const frontDesk = user.role !== "TEACHER";
   const isToday = session.day === todayInStudio();
 
@@ -107,6 +109,18 @@ export function ClassPage() {
             <Empty>{t("Nobody has been checked in yet.")}</Empty>
           )}
         </Panel>
+        {bookings.length > 0 && (
+          <Panel title={t("Booked in the client app")}>
+            <ul className="m-0 flex list-none flex-col p-0">
+              {bookings.map((b) => (
+                <li key={b.clientId} className="flex items-center justify-between border-b border-rule-2 px-5 py-2.5 last:border-0">
+                  {user.role === "TEACHER" ? <span>{b.fullName}</span> : <Link className="link" to={`/clients/${b.clientId}`}>{b.fullName}</Link>}
+                  <span className={`text-xs ${b.checkedIn ? "text-ok" : "text-muted"}`}>{b.checkedIn ? t("Came") : t("Not checked in yet")}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
       </PageBody>
     </>
   );

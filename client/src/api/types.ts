@@ -62,7 +62,11 @@ export interface ClientDetail {
     importedAt: string | null;
     anonymizedAt: string | null;
     isTrial: boolean;
+    /** secret part of the client's link to the client app; null = no link yet */
+    portalToken: string | null;
   };
+  /** "I paid with Kaspi" requests from the client app waiting for the front desk */
+  paymentRequests: { id: number; passTypeId: number; passType: string; amount: number; createdAt: string }[];
   currentPass: Pass | null;
   passes: Pass[];
   visits: { id: number; day: string; time: string; classType: string; teacher: string; pass: string }[];
@@ -99,6 +103,8 @@ export interface TodaySession {
   hall: string;
   capacity: number;
   booked: number;
+  /** places reserved from the client app */
+  appBookings: number;
 }
 
 export interface CheckinClient {

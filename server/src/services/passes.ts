@@ -35,6 +35,11 @@ export async function sellPass(input: { clientId: number; passTypeId: number; pa
       },
       include: passInclude,
     });
+    // a pending "I paid with Kaspi" request from the client app for this pass is now settled
+    await tx.paymentRequest.updateMany({
+      where: { clientId: client.id, passTypeId: passType.id, status: "PENDING" },
+      data: { status: "DONE", passId: created.id, handledAt: new Date() },
+    });
     if (client.cameForTrial && !client.convertedAt) {
       await tx.client.update({ where: { id: client.id }, data: { convertedAt: new Date() } });
     }

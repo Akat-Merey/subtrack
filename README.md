@@ -49,6 +49,7 @@ A web app for small studios and learning centres. It handles passes (subscriptio
 12. **Personal data (law of Kazakhstan).** Consent is required when a client is added and is recorded with the date; a "No consent" filter finds old clients without it. The owner can download everything stored about a client or erase their personal data on request. Chats with no messages for a year and tasks finished a year ago are deleted automatically.
 13. **Security.** Wrong passwords are limited (10 per email or 30 per address in 15 minutes); requests that change data must carry a SubTrack header and come from our own site (CSRF protection).
 14. **Three languages.** Рус / Қаз / Eng switch in the menu and on the login page; the choice is remembered in the browser.
+15. **Client app (mobile web app).** Each client gets a personal link `/my/<code>` (client card → **Client app** → Create a link, then send it in WhatsApp or Telegram). On the phone the client sees their pass (sessions left, end date, freezes), books and cancels classes for the next 14 days, gets notifications (pass ending or ended, class soon, payment status) and renews the pass with the studio's Kaspi QR. "I paid" creates a task for the admin and a yellow notice on the client card; selling the pass there closes it. The app can be added to the home screen (PWA). Demo: http://localhost:5173/my/demo-client-link
 
 ## Connecting the Telegram bot (optional)
 
@@ -82,6 +83,7 @@ npm run install:all
 # 4. Create the tables (applies prisma/migrations) and fill them with demo data
 cd server
 npx prisma migrate dev
+npx prisma generate
 npm run db:seed
 cd ..
 
@@ -116,6 +118,9 @@ The demo data is built around **today's date**, so there are always classes toda
 1. Edit `server/prisma/schema.prisma`.
 2. Run `cd server` and then `npx prisma migrate dev --name what_changed`.
 3. Prisma writes a new SQL migration in `server/prisma/migrations/` and applies it.
+4. Run `npx prisma generate` (Prisma 7 no longer does it during `migrate dev`), then restart `npm run dev`.
+
+After pulling new code that has a new migration, run `npx prisma migrate dev` and `npx prisma generate` in `server`, then `npm run db:seed` if you want fresh demo data.
 
 ## Project structure
 

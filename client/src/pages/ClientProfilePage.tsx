@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, ScanLine, ShieldCheck, Snowflake, Trash2 } from "lucide-react";
+import { Copy, Download, Link2, RefreshCw, ScanLine, ShieldCheck, Smartphone, Snowflake, Trash2 } from "lucide-react";
 import { useUser } from "../auth/AuthContext.tsx";
 import { api } from "../api/client.ts";
 import type { ClientDetail, Pass } from "../api/types.ts";
@@ -12,6 +12,88 @@ import { formatDay, formatMoney, PAYMENT_LABEL, passLeftLabel, SOURCE_LABEL } fr
 import { t } from "../i18n/index.ts";
 
 type Tab = "passes" | "visits";
+
+/** The client's personal link to the client app: create it, copy it, or replace it if it leaked. */
+function ClientAppPanel({ client }: { client: ClientDetail["client"] }) {
+  const queryClient = useQueryClient();
+  const [copied, setCopied] = useState(false);
+  const link = useMutation({
+    mutationFn: () => api<{ portalToken: string }>(`/clients/${client.id}/portal-link`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["client", client.id] }),
+  });
+  const url = client.portalToken ? `${window.location.origin}/my/${client.portalToken}` : null;
+  const copy = async () => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+  if (client.anonymizedAt) return null;
+  return (
+    <Panel title={t("Client app")}>
+      <div className="flex flex-col gap-3 p-5">
+        <p className="m-0 flex items-start gap-2 text-sm text-muted">
+          <Smartphone size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {t("The client sees their pass, books classes and pays with Kaspi from their phone. Send them this personal link in WhatsApp or Telegram.")}
+        </p>
+        {url ? (
+          <>
+            <input readOnly value={url} aria-label={t("Personal link")} className="control font-mono !text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={copy}>
+                <Copy size={15} aria-hidden="true" /> {copied ? t("Copied") : t("Copy link")}
+              </Button>
+              <Button onClick={() => link.mutate()} disabled={link.isPending}>
+                <RefreshCw size={15} aria-hidden="true" /> {t("New link")}
+              </Button>
+            </div>
+            <p className="m-0 text-xs text-muted">{t("A new link stops the old one from working.")}</p>
+          </>
+        ) : (
+          <Button onClick={() => link.mutate()} disabled={link.isPending || !client.consentAt}>
+            <Link2 size={15} aria-hidden="true" /> {t("Create a link")}
+          </Button>
+        )}
+        {!client.consentAt && <p className="m-0 text-xs text-muted">{t("Record the client's consent first.")}</p>}
+        <ErrorNotice error={link.error} />
+      </div>
+    </Panel>
+  );
+}
+
+/** Kaspi payments the client reported from the client app. */
+function PaymentRequests({ clientId, requests, onSell }: { clientId: number; requests: ClientDetail["paymentRequests"]; onSell: (passTypeId: number) => void }) {
+  const queryClient = useQueryClient();
+  const decline = useMutation({
+    mutationFn: (requestId: number) => api(`/clients/${clientId}/payment-requests/${requestId}/decline`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["client", clientId] }),
+  });
+  if (requests.length === 0) return null;
+  return (
+    <>
+      {requests.map((r) => (
+        <Notice key={r.id} kind="warn" title={t("The client says they paid with Kaspi")}>
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              {r.passType} · {formatMoney(r.amount)} · {formatDay(r.createdAt.slice(0, 10))}. {t("Check the payment in Kaspi, then sell the pass.")}
+            </span>
+            <Button variant="primary" onClick={() => onSell(r.passTypeId)}>
+              {t("Sell this pass")}
+            </Button>
+            <Button variant="danger" onClick={() => decline.mutate(r.id)} disabled={decline.isPending}>
+              {t("Payment not found")}
+            </Button>
+          </div>
+        </Notice>
+      ))}
+      <ErrorNotice error={decline.error} />
+    </>
+  );
+}
 
 
 function CurrentPass({ pass, onFreeze }: { pass: Pass; onFreeze: () => void }) {
@@ -123,7 +205,8 @@ export function ClientProfilePage() {
   const [tab, setTab] = useState<Tab>("passes");
   const [freezing, setFreezing] = useState<Pass | null>(null);
   const selling = params.get("sell") === "1";
-  const setSelling = (on: boolean) => setParams(on ? { sell: "1" } : {}, { replace: true });
+  const sellTypeId = params.get("type") ? Number(params.get("type")) : null;
+  const setSelling = (on: boolean, typeId?: number) => setParams(on ? { sell: "1", ...(typeId ? { type: String(typeId) } : {}) } : {}, { replace: true });
 
   const { data, isLoading, error } = useQuery({ queryKey: ["client", Number(id)], queryFn: () => api<ClientDetail>(`/clients/${id}`) });
 
@@ -137,7 +220,7 @@ export function ClientProfilePage() {
       </PageBody>
     );
 
-  const { client, currentPass, passes, visits } = data;
+  const { client, currentPass, passes, visits, paymentRequests } = data;
 
   return (
     <>
@@ -162,6 +245,7 @@ export function ClientProfilePage() {
         }
       />
       <PageBody>
+        <PaymentRequests clientId={client.id} requests={paymentRequests} onSell={(typeId) => setSelling(true, typeId)} />
         <div className="grid items-start gap-[18px] lg:grid-cols-[1.6fr_1fr]">
           <Panel title={t("Current pass")}>
             {currentPass ? (
@@ -188,6 +272,7 @@ export function ClientProfilePage() {
           </Panel>
         </div>
         <PersonalData client={client} />
+        <ClientAppPanel client={client} />
 
         <Tabs
           label={t("Client history")}
@@ -270,7 +355,9 @@ export function ClientProfilePage() {
         </Panel>
       </PageBody>
 
-      {selling && <SellPassDialog clientId={client.id} clientName={client.fullName} onClose={() => setSelling(false)} />}
+      {selling && (
+        <SellPassDialog clientId={client.id} clientName={client.fullName} initialTypeId={sellTypeId} initialMethod={sellTypeId ? "KASPI" : "CASH"} onClose={() => setSelling(false)} />
+      )}
       {freezing && <FreezeDialog pass={freezing} onClose={() => setFreezing(null)} />}
     </>
   );
