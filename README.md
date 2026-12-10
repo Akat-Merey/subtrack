@@ -150,6 +150,39 @@ The phone and the computer must be on the same Wi-Fi.
 
 The demo data is built around **today's date**, so there are always classes today, passes ending soon, trial clients and a full previous month for payroll. Run `npm --prefix server run db:seed` at any time to reset it.
 
+## Deploying to Vercel (open it from any phone)
+
+Vercel serves the web app (CRM and client app) and runs the API as a serverless function (`api/index.js`, settings in `vercel.json`). The database is a free **Neon** PostgreSQL connected through Vercel.
+
+1. **Import the project.** On vercel.com → **Add New → Project** → import the GitHub repository. Leave *Root Directory* as the repository root; `vercel.json` sets the build. Do not press Deploy yet if it asks for variables; add them first (step 3).
+2. **Create the database.** In the project → **Storage** → **Create Database** → **Neon** (free plan) → connect it to the project. Vercel adds `DATABASE_URL` and `DATABASE_URL_UNPOOLED` itself.
+3. **Add variables** (project → **Settings → Environment Variables**):
+
+   | Name | Value |
+   |---|---|
+   | `JWT_SECRET` | any long random string (40+ characters) |
+   | `CRON_SECRET` | another random string; Vercel Cron uses it to start the daily reminders |
+   | `STUDIO_TIME_ZONE` | `Asia/Almaty` |
+   | `CLIENT_ORIGIN` | your address, e.g. `https://subtrack-crm.vercel.app` |
+   | `SHOW_DEMO_LOGIN` | `true` while you demo the project (shows the **Client** demo button in the client app); remove it for real use |
+
+4. **Deploy** (Deployments → Redeploy). The build compiles the server, creates the tables (`prisma migrate deploy`) and builds the web app.
+5. **Load the demo data once, from your computer.** Copy `DATABASE_URL_UNPOOLED` from Vercel (Storage → your database → `.env.local` tab), then in PowerShell from the project root:
+
+   ```powershell
+   $env:DATABASE_URL="postgresql://...paste here..."
+   npm --prefix server run db:seed
+   Remove-Item Env:DATABASE_URL
+   ```
+
+6. Open `https://<your-project>.vercel.app` (CRM) and `https://<your-project>.vercel.app/my/login` (client app) from any phone.
+
+What is different on Vercel:
+- **Telegram inbox is off.** The bot uses long polling, which needs a server that runs all the time. Leave `TELEGRAM_BOT_TOKEN` empty there; the inbox still works with the demo chats.
+- **Daily reminders** run once a day at 12:00 Astana time through Vercel Cron (`/api/cron/daily`). Keep the reminder hour in Settings at 12:00 or earlier.
+- The **Client** demo button in the client app shows only with `SHOW_DEMO_LOGIN=true`; the staff demo buttons always show. Demo passwords (`subtrack123`, code `123456`) are public, so change them before real use.
+- Neon keeps data in Europe or the USA. That is fine for a demo, but real client data must be stored in Kazakhstan (personal data law), so a real launch needs a server in Kazakhstan.
+
 ## Everyday commands
 
 | Command (from the root) | What it does |

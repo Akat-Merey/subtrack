@@ -21,7 +21,7 @@ function sameHost(origin: string, host: string | undefined) {
 }
 
 export function csrfGuard(req: Request, _res: Response, next: NextFunction) {
-  if (!UNSAFE.has(req.method) || req.path.startsWith("/api/webhooks/")) return next();
+  if (!UNSAFE.has(req.method) || req.path.startsWith("/api/webhooks/") || req.path.startsWith("/api/cron/")) return next();
   const origin = req.header("origin");
   if (origin && origin !== config.clientOrigin && !sameHost(origin, req.header("host"))) {
     return next(new AppError(403, "BAD_ORIGIN", "This request came from another website and was blocked."));

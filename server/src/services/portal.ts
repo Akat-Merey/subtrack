@@ -21,7 +21,7 @@ export function newPortalToken() {
   return randomBytes(18).toString("base64url");
 }
 
-/** The demo client from the seed data; only offered on the login page outside production. */
+/** The demo client from the seed data. */
 export const DEMO_TOKEN = "demo-client-link";
 export const DEMO_PIN = "123456";
 
@@ -56,9 +56,9 @@ export async function portalLogin(phone: string, pin: string, ip: string) {
   return { token: client.portalToken! };
 }
 
-/** Phone and code of the demo client, for the button on the login page (never in production). */
+/** Phone and code of the demo client, for the button on the login page. Off in production unless SHOW_DEMO_LOGIN=true (for the defense). */
 export async function demoLogin() {
-  if (config.isProduction) return null;
+  if (config.isProduction && process.env.SHOW_DEMO_LOGIN !== "true") return null;
   const client = await prisma.client.findUnique({ where: { portalToken: DEMO_TOKEN } });
   return client ? { phone: client.phone, pin: DEMO_PIN } : null;
 }

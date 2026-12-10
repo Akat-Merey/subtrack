@@ -20,12 +20,13 @@ import { tasksRouter } from "./routes/tasks.ts";
 import { settingsRouter } from "./routes/settings.ts";
 import { webhooksRouter } from "./routes/webhooks.ts";
 import { portalRouter } from "./routes/portal.ts";
+import { cronRouter } from "./routes/cron.ts";
 
 /** Builds the Express app. Kept separate from index.ts so tests can use it without opening a port. */
 export function createApp() {
   const app = express();
-  // behind nginx in production, so req.ip is the client's address and not the proxy's
-  app.set("trust proxy", "loopback");
+  // req.ip must be the client's address, not the proxy's: nginx on our own server, Vercel's edge on Vercel
+  app.set("trust proxy", process.env.VERCEL ? true : "loopback");
   app.use(cors({ origin: config.clientOrigin, credentials: true }));
   // the raw body is kept for checking Meta's webhook signature; 3 MB fits a CSV import or a QR picture
   app.use(
@@ -46,6 +47,8 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   // called by Meta (WhatsApp, Instagram), not by a logged-in user; checked by signature
   app.use("/api/webhooks", webhooksRouter);
+  // called once a day by Vercel Cron (when deployed there); checked by CRON_SECRET
+  app.use("/api/cron", cronRouter);
   // the client app: opened with a personal link, not a staff login
   app.use("/api/portal", portalRouter);
 
