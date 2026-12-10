@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CalendarDays, Check, CreditCard, Home, QrCode, Snowflake } from "lucide-react";
+import { Bell, CalendarDays, Check, CreditCard, Home, LogOut, QrCode, Snowflake } from "lucide-react";
 import { api, ApiError } from "../../api/client.ts";
 import type { Pass } from "../../api/types.ts";
-import { Button, Dialog, ErrorNotice, Loading, Notice } from "../../components/ui.tsx";
+import { Button, Dialog, ErrorNotice, Field, Loading, Notice } from "../../components/ui.tsx";
 import { PunchStrip, StatusTag, TimeTrack } from "../../components/PassMeter.tsx";
 import { LanguageSwitch } from "../../i18n/LanguageSwitch.tsx";
 import { plural, t } from "../../i18n/index.ts";
@@ -79,19 +79,98 @@ function savedToken(): string | null {
 
 export function ClientAppStart() {
   const token = savedToken();
-  if (token) return <Navigate to={`/my/${token}`} replace />;
+  return <Navigate to={token ? `/my/${token}` : "/my/login"} replace />;
+}
+
+function forgetToken() {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // nothing stored
+  }
+}
+
+/** Login for clients: phone number + the 6-digit code from the studio. */
+export function ClientAppLogin() {
+  const navigate = useNavigate();
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
+  const demo = useQuery({ queryKey: ["portal-demo"], queryFn: () => api<{ demo: { phone: string; pin: string } | null }>("/portal/demo") });
+  const login = useMutation({
+    mutationFn: () => api<{ token: string }>("/portal/login", { method: "POST", body: { phone, pin } }),
+    onSuccess: ({ token }) => {
+      saveToken(token);
+      navigate(`/my/${token}`, { replace: true });
+    },
+  });
+
   return (
-    <Shell>
-      <div className="flex flex-col gap-3 px-5 py-10 text-center">
-        <h1 className="m-0 font-display text-2xl">{t("Your studio app")}</h1>
-        <p className="m-0 text-muted">{t("Open the personal link the studio sent you in WhatsApp or Telegram.")}</p>
-      </div>
+    <Shell
+      header={
+        <div className="flex items-center justify-between gap-3">
+          <p className="m-0 text-lg font-semibold">SubTrack</p>
+          <LanguageSwitch dark />
+        </div>
+      }
+    >
+      <form
+        className="flex flex-col gap-4 rounded-lg border border-rule bg-paper p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          login.mutate();
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 font-display text-2xl font-medium">{t("Your studio app")}</h1>
+          <p className="m-0 text-sm text-muted">{t("Log in with your phone number and the 6-digit code from the studio.")}</p>
+        </div>
+        <ErrorNotice error={login.error} />
+        <Field label={t("Phone")}>
+          {(id) => <input id={id} type="tel" inputMode="tel" autoComplete="tel" className="control" placeholder="+7 701 000 00 00" value={phone} onChange={(e) => setPhone(e.target.value)} />}
+        </Field>
+        <Field label={t("Code")}>
+          {(id) => (
+            <input
+              id={id}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              className="control tracking-[0.3em]"
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+            />
+          )}
+        </Field>
+        <Button type="submit" variant="primary" size="lg" full disabled={login.isPending || !phone || pin.length !== 6}>
+          {login.isPending ? t("Logging in…") : t("Log in")}
+        </Button>
+        <p className="m-0 text-xs text-muted">{t("No code yet? Ask the front desk; they will send you a personal link and a code.")}</p>
+        {demo.data?.demo && (
+          <div className="flex flex-col gap-2 rounded border border-rule bg-chalk p-3 text-[13px]">
+            <strong>{t("Demo account")}</strong>
+            <button
+              type="button"
+              className="w-fit cursor-pointer rounded border border-field bg-paper px-2.5 py-1.5 text-[13px] hover:bg-hover"
+              onClick={() => {
+                setPhone(demo.data!.demo!.phone);
+                setPin(demo.data!.demo!.pin);
+              }}
+            >
+              {t("Client")}
+            </button>
+          </div>
+        )}
+      </form>
+      <Link to="/login" className="text-center text-sm text-muted">
+        {t("Studio staff? Log in here")}
+      </Link>
     </Shell>
   );
 }
 
 export function ClientApp() {
   const { token = "" } = useParams();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("home");
   const overview = useQuery({ queryKey: ["portal", token], queryFn: () => api<Overview>(`/portal/${token}`) });
 
@@ -111,6 +190,18 @@ export function ClientApp() {
       <Shell>
         <div className="p-5">
           {invalid ? <Notice kind="warn" title={t("This link does not work")}>{t("Ask the studio to send you a new link.")}</Notice> : <ErrorNotice error={overview.error} />}
+          <div className="mt-4">
+            <Button
+              variant="primary"
+              full
+              onClick={() => {
+                forgetToken();
+                navigate("/my/login");
+              }}
+            >
+              {t("Log in with phone and code")}
+            </Button>
+          </div>
         </div>
       </Shell>
     );
@@ -126,7 +217,21 @@ export function ClientApp() {
             <p className="m-0 text-xs text-white/60">SubTrack</p>
             <p className="m-0 text-lg font-semibold">{t("Hi, {name}!", { name: data.client.firstName })}</p>
           </div>
-          <LanguageSwitch dark />
+          <div className="flex items-center gap-2">
+            <LanguageSwitch dark />
+            <button
+              type="button"
+              aria-label={t("Log out")}
+              title={t("Log out")}
+              onClick={() => {
+                forgetToken();
+                navigate("/my/login", { replace: true });
+              }}
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/25 bg-transparent text-white/70 hover:text-white"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
         </div>
       }
       nav={

@@ -8,7 +8,7 @@ import { currentUser, requireRole } from "../middleware/auth.ts";
 import { commitImport, previewImport } from "../services/clientImport.ts";
 import { currentPass, passInclude, toPassView } from "../services/passView.ts";
 import { ClientSource } from "../generated/prisma/enums.ts";
-import { newPortalToken } from "../services/portal.ts";
+import { createPortalAccess } from "../services/portal.ts";
 
 export const clientsRouter = Router();
 clientsRouter.use(requireRole("OWNER", "ADMIN"));
@@ -198,6 +198,7 @@ clientsRouter.delete("/:id/personal-data", requireRole("OWNER"), async (req, res
         consentNote: null,
         anonymizedAt: new Date(),
         portalToken: null,
+        portalPinHash: null,
       },
     }),
   ]);
@@ -259,15 +260,17 @@ clientsRouter.get("/:id", async (req, res) => {
   });
 });
 
-/** Creates the client's personal link to the client app, or replaces it (the old link stops working). */
+/**
+ * Gives the client access to the client app: a personal link and a 6-digit login code (shown once).
+ * Pressing it again replaces both, so a lost phone or a leaked link can be cut off.
+ */
 clientsRouter.post("/:id/portal-link", async (req, res) => {
   const clientId = id.parse(req.params.id);
   const client = await prisma.client.findUnique({ where: { id: clientId } });
   if (!client) throw notFound("Client");
   if (client.anonymizedAt) throw new AppError(409, "ANONYMIZED", "This client's data was erased.");
   if (!client.consentAt) throw new AppError(409, "NO_CONSENT", "Record the client's consent first.");
-  const updated = await prisma.client.update({ where: { id: clientId }, data: { portalToken: newPortalToken() } });
-  res.json({ portalToken: updated.portalToken });
+  res.json(await createPortalAccess(clientId));
 });
 
 /** The admin could not find the client's Kaspi payment. */

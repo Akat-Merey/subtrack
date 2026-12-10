@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.tsx";
 import { Button, ErrorNotice, Field } from "../components/ui.tsx";
 import { PunchStrip } from "../components/PassMeter.tsx";
@@ -89,6 +89,9 @@ export function LoginPage() {
               ))}
             </div>
           </div>
+          <Link to="/my/login" className="text-center text-sm text-muted">
+            {t("A studio client? Open the client app")}
+          </Link>
         </form>
       </section>
     </div>

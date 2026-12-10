@@ -1,6 +1,6 @@
 # SubTrack CRM
 
-A web app for small studios and learning centres. It handles passes (subscriptions), check-in at the front desk, teacher pay, messenger chats, tasks for administrators and marketing reports. The interface is in Russian, Kazakh and English. This is the capstone project.
+A web app for small studios and learning centres. It handles passes (subscriptions), check-in at the front desk, teacher pay, messenger chats, tasks for administrators and marketing reports, plus a mobile client app where the studio's clients see their pass, book classes and renew with Kaspi. The interface is in Russian, Kazakh and English. This is the capstone project.
 
 | Part | Technology |
 |---|---|
@@ -49,7 +49,7 @@ A web app for small studios and learning centres. It handles passes (subscriptio
 12. **Personal data (law of Kazakhstan).** Consent is required when a client is added and is recorded with the date; a "No consent" filter finds old clients without it. The owner can download everything stored about a client or erase their personal data on request. Chats with no messages for a year and tasks finished a year ago are deleted automatically.
 13. **Security.** Wrong passwords are limited (10 per email or 30 per address in 15 minutes); requests that change data must carry a SubTrack header and come from our own site (CSRF protection).
 14. **Three languages.** Рус / Қаз / Eng switch in the menu and on the login page; the choice is remembered in the browser.
-15. **Client app (mobile web app).** Each client gets a personal link `/my/<code>` (client card → **Client app** → Create a link, then send it in WhatsApp or Telegram). On the phone the client sees their pass (sessions left, end date, freezes), books and cancels classes for the next 14 days, gets notifications (pass ending or ended, class soon, payment status) and renews the pass with the studio's Kaspi QR. "I paid" creates a task for the admin and a yellow notice on the client card; selling the pass there closes it. The app can be added to the home screen (PWA). Demo: http://localhost:5173/my/demo-client-link
+15. **Client app (mobile web app).** Each client gets a personal link `/my/<code>` and a 6-digit login code (client card → **Client app** → Give access to the app; send the link in WhatsApp or Telegram, tell the code). The client opens the link, or logs in at http://localhost:5173/my/login with their phone number and the code; the login page has a demo button. On the phone the client sees their pass (sessions left, end date, freezes), books and cancels classes for the next 14 days, gets notifications (pass ending or ended, class soon, payment status) and renews the pass with the studio's Kaspi QR. "I paid" creates a task for the admin and a yellow notice on the client card; selling the pass there closes it. The app can be added to the home screen (PWA). Demo: http://localhost:5173/my/login → **Client** button (code `123456`), or http://localhost:5173/my/demo-client-link
 
 ## Connecting the Telegram bot (optional)
 
@@ -66,9 +66,21 @@ The bot uses long polling, so it works on a laptop without a public address. Onl
 - Docker Desktop (runs PostgreSQL), which must be **running**
 - Git (optional)
 
+## How it runs
+
+One command, `npm run dev`, starts everything:
+
+| What | Where it runs | Address |
+|---|---|---|
+| API server (Express) | port 4000 | used by the web app; you do not open it |
+| SubTrack CRM for the studio (owner, admin, teacher) | port 5173 | http://localhost:5173 |
+| Client app for the studio's clients (mobile web app) | the same web app, pages under `/my` | http://localhost:5173/my |
+
+The database (PostgreSQL) runs in Docker and must be started first.
+
 ## First run (Windows PowerShell; the same commands work on macOS and Linux)
 
-Run these from the project root folder (`subtrack-crm`).
+Run these from the project root folder (`subtrack-crm`). Docker Desktop must be open.
 
 ```powershell
 # 1. Start the database (first time downloads the postgres:17 image)
@@ -80,18 +92,40 @@ copy server\.env.example server\.env        # macOS/Linux: cp server/.env.exampl
 # 3. Install packages for root, server and client
 npm run install:all
 
-# 4. Create the tables (applies prisma/migrations) and fill them with demo data
+# 4. Create the tables, generate the database code and fill in demo data
 cd server
 npx prisma migrate dev
 npx prisma generate
 npm run db:seed
 cd ..
 
-# 5. Start the API (port 4000) and the web app (port 5173) together
+# 5. Start the API and the web app together
 npm run dev
 ```
 
-Open http://localhost:5173 and log in. Every demo account uses the password `subtrack123`.
+Stop it with `Ctrl+C`. Next time only `docker compose up -d` (if Docker was closed) and `npm run dev` are needed.
+
+## After getting new code (git pull, or new files from a teammate)
+
+New code may bring new tables. From the project root:
+
+```powershell
+npm run install:all          # only if package.json files changed
+cd server
+npx prisma migrate dev       # applies new migrations, if any
+npx prisma generate          # Prisma 7 does not do this during migrate dev
+npm run db:seed              # optional: fresh demo data
+cd ..
+npm run dev
+```
+
+If the terminal shows `Cannot read properties of undefined` for something like `prisma.booking`, `npx prisma generate` was skipped.
+
+## Logging in
+
+### SubTrack CRM (studio staff)
+
+Open http://localhost:5173 and press one of the demo buttons on the login page, or type the email. Every demo account uses the password `subtrack123`.
 
 | Role | Email |
 |---|---|
@@ -99,13 +133,29 @@ Open http://localhost:5173 and log in. Every demo account uses the password `sub
 | Administrator | admin@subtrack.kz |
 | Teacher | arman@subtrack.kz (also saule@, nurlan@, aliya@) |
 
+### Client app (the studio's clients)
+
+Open http://localhost:5173/my/login and press the **Client** demo button (it fills in the phone number and the code `123456`), then **Log in**. The direct demo link http://localhost:5173/my/demo-client-link works too.
+
+For a real client: the admin opens the client's card → **Client app** → **Give access to the app**. SubTrack shows a personal link and a 6-digit login code (shown only once). The client opens the link, or logs in with their phone number and the code. In the browser, press `F12` and the phone icon (`Ctrl+Shift+M`) to see the app at phone size.
+
+### Opening the client app on a real phone
+
+The phone and the computer must be on the same Wi-Fi.
+
+1. Instead of `npm run dev`, run `npm run dev:phone`.
+2. The terminal shows a line like `Network: http://192.168.1.25:5173`.
+3. On the phone open `http://192.168.1.25:5173/my/login` (with your own address). If Windows asks about the firewall, press **Allow**.
+4. In the phone's browser menu choose **Add to Home screen** (iPhone: **Share → Add to Home Screen**) to get an app icon.
+
 The demo data is built around **today's date**, so there are always classes today, passes ending soon, trial clients and a full previous month for payroll. Run `npm --prefix server run db:seed` at any time to reset it.
 
 ## Everyday commands
 
 | Command (from the root) | What it does |
 |---|---|
-| `npm run dev` | Runs the API and the web app with live reload |
+| `npm run dev` | Runs the API and the web app (CRM + client app) with live reload |
+| `npm run dev:phone` | The same, and lets phones on the same Wi-Fi open it |
 | `npm test` | Runs the server unit and API tests |
 | `npm run build` | Builds the server (`server/dist`) and the client (`client/dist`) |
 | `npm run lint` | Lints the client and type-checks the server |
@@ -139,15 +189,16 @@ subtrack-crm/
 │     ├─ index.ts, app.ts    Express app
 │     ├─ middleware/auth.ts  JWT cookie, role checks
 │     ├─ routes/             REST endpoints (/api/...)
-│     ├─ services/           business rules: pass status, check-in, payroll, inbox, Telegram
+│     ├─ services/           business rules: pass status, check-in, payroll, inbox, Telegram, client app (portal.ts)
 │     ├─ lib/                dates (studio time zone), validation, errors
 │     └─ tests/              Vitest + Supertest
 └─ client/
+   ├─ public/                icons, manifest and service worker of the client app
    └─ src/
       ├─ api/                fetch wrapper, response types
       ├─ auth/               login state, protected routes
       ├─ components/         layout, UI kit, punch strip, dialogs
-      ├─ pages/              one file per screen
+      ├─ pages/              one file per screen; pages/portal/ = the client app (/my)
       └─ lib/                formatting, hooks
 ```
 
@@ -162,5 +213,7 @@ subtrack-crm/
 | "Too many wrong passwords" when logging in | 10 wrong passwords in 15 minutes lock that email. Wait 15 minutes or restart the API (`npm run dev`). |
 | Import shows broken letters (Ð, Ã) | Save the file again from Excel as **CSV UTF-8** or plain **CSV**; both work. |
 | The page says "Cannot reach the server" | The API is not running. Use `npm run dev` from the root, not only inside `client`. |
+| The client app on a phone does not open | Use `npm run dev:phone`, the `Network:` address from the terminal, the same Wi-Fi, and allow Node.js in the Windows firewall. |
+| "Wrong phone number or code" in the client app | The code changes each time the admin presses **New link and code**. For the demo client run `npm --prefix server run db:seed` and use the **Client** button. |
 | `Telegram inbox is off: the bot token was rejected` | The token in `server/.env` is wrong or has spaces. Copy it again from @BotFather. |
 | `Conflict: terminated by other getUpdates request` | The same bot token is used by another running server. Stop the other one. |

@@ -74,6 +74,8 @@ model Client {
   importedAt    DateTime?
   // secret part of the client's personal link to the client app (/my/<token>); null = no link yet
   portalToken   String?       @unique
+  // bcrypt hash of the 6-digit code for logging in to the client app with the phone number
+  portalPinHash String?
 
   passes          Pass[]
   visits          Visit[]

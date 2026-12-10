@@ -23,7 +23,7 @@ import { ImportClientsPage } from "./pages/ImportClientsPage.tsx";
 import { ReportsPage } from "./pages/ReportsPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
-import { ClientApp, ClientAppStart } from "./pages/portal/ClientApp.tsx";
+import { ClientApp, ClientAppLogin, ClientAppStart } from "./pages/portal/ClientApp.tsx";
 
 const FRONT_DESK = ["OWNER", "ADMIN"] as const;
 
@@ -33,6 +33,7 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       {/* the client app: opened with a personal link, no staff login */}
       <Route path="/my" element={<ClientAppStart />} />
+      <Route path="/my/login" element={<ClientAppLogin />} />
       <Route path="/my/:token" element={<ClientApp />} />
       <Route
         element={

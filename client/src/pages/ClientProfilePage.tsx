@@ -18,7 +18,7 @@ function ClientAppPanel({ client }: { client: ClientDetail["client"] }) {
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
   const link = useMutation({
-    mutationFn: () => api<{ portalToken: string }>(`/clients/${client.id}/portal-link`, { method: "POST" }),
+    mutationFn: () => api<{ portalToken: string; pin: string }>(`/clients/${client.id}/portal-link`, { method: "POST" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["client", client.id] }),
   });
   const url = client.portalToken ? `${window.location.origin}/my/${client.portalToken}` : null;
@@ -40,6 +40,11 @@ function ClientAppPanel({ client }: { client: ClientDetail["client"] }) {
           <Smartphone size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           {t("The client sees their pass, books classes and pays with Kaspi from their phone. Send them this personal link in WhatsApp or Telegram.")}
         </p>
+        {link.data && (
+          <Notice kind="good" title={t("Login code: {pin}", { pin: link.data.pin })}>
+            {t("Give this code to the client. With it and their phone number they can log in on any phone. The code is shown only now.")}
+          </Notice>
+        )}
         {url ? (
           <>
             <input readOnly value={url} aria-label={t("Personal link")} className="control font-mono !text-xs" onFocus={(e) => e.currentTarget.select()} />
@@ -48,14 +53,14 @@ function ClientAppPanel({ client }: { client: ClientDetail["client"] }) {
                 <Copy size={15} aria-hidden="true" /> {copied ? t("Copied") : t("Copy link")}
               </Button>
               <Button onClick={() => link.mutate()} disabled={link.isPending}>
-                <RefreshCw size={15} aria-hidden="true" /> {t("New link")}
+                <RefreshCw size={15} aria-hidden="true" /> {t("New link and code")}
               </Button>
             </div>
-            <p className="m-0 text-xs text-muted">{t("A new link stops the old one from working.")}</p>
+            <p className="m-0 text-xs text-muted">{t("A new link and code stop the old ones from working.")}</p>
           </>
         ) : (
           <Button onClick={() => link.mutate()} disabled={link.isPending || !client.consentAt}>
-            <Link2 size={15} aria-hidden="true" /> {t("Create a link")}
+            <Link2 size={15} aria-hidden="true" /> {t("Give access to the app")}
           </Button>
         )}
         {!client.consentAt && <p className="m-0 text-xs text-muted">{t("Record the client's consent first.")}</p>}

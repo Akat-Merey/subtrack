@@ -9,6 +9,7 @@
     "install:all": "npm install && npm --prefix server install && npm --prefix client install",
     "setup": "npm run install:all && npm --prefix server run db:deploy && npm --prefix server run db:seed",
     "dev": "concurrently -n api,web -c blue,yellow \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:phone": "concurrently -n api,web -c blue,yellow \"npm --prefix server run dev\" \"npm --prefix client run dev -- --host\"",
     "test": "npm --prefix server test",
     "build": "npm --prefix server run build && npm --prefix client run build",
     "lint": "npm --prefix client run lint && npm --prefix server run typecheck"

@@ -8,13 +8,22 @@ const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * CSRF protection. A page on another site can make the browser send our cookie with a form post,
  * but it cannot add a custom header and it cannot fake the Origin header. So every request that
  * changes data must carry `X-Requested-With: subtrack` (our client adds it) and, when the browser
- * sends an Origin, it must be our own client's address.
+ * sends an Origin, it must be our own client's address, or the same address the request was sent to
+ * (the phone on the studio Wi-Fi opens the app at http://192.168.x.x:5173, so its Origin is that address).
  * Meta's webhook is excluded: it is checked by its signature instead.
  */
+function sameHost(origin: string, host: string | undefined) {
+  try {
+    return !!host && new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export function csrfGuard(req: Request, _res: Response, next: NextFunction) {
   if (!UNSAFE.has(req.method) || req.path.startsWith("/api/webhooks/")) return next();
   const origin = req.header("origin");
-  if (origin && origin !== config.clientOrigin) {
+  if (origin && origin !== config.clientOrigin && !sameHost(origin, req.header("host"))) {
     return next(new AppError(403, "BAD_ORIGIN", "This request came from another website and was blocked."));
   }
   if (req.header("x-requested-with") !== "subtrack") {

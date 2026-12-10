@@ -1,10 +1,13 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import bcrypt from "bcryptjs";
 import { prisma } from "../db.ts";
 import { addDays, dayOf, startOfDay, timeOf, toDbDate, today } from "../lib/dates.ts";
 import { AppError, notFound } from "../lib/errors.ts";
 import { choosePass } from "./checkin.ts";
 import { currentPass, passInclude, toPassView, type PassView } from "./passView.ts";
 import { getSettings } from "./settings.ts";
+import { config } from "../config.ts";
+import { loginLimiter } from "../middleware/security.ts";
 
 /**
  * The client app ("my studio" pages on the client's phone).
@@ -16,6 +19,48 @@ export const BOOKING_DAYS = 14;
 
 export function newPortalToken() {
   return randomBytes(18).toString("base64url");
+}
+
+/** The demo client from the seed data; only offered on the login page outside production. */
+export const DEMO_TOKEN = "demo-client-link";
+export const DEMO_PIN = "123456";
+
+/**
+ * Gives a client access to the client app: a new personal link and a new 6-digit login code.
+ * The code is returned once, so the front desk can tell it to the client; only its hash is stored.
+ * Any older link and code stop working.
+ */
+export async function createPortalAccess(clientId: number) {
+  const pin = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const client = await prisma.client.update({
+    where: { id: clientId },
+    data: { portalToken: newPortalToken(), portalPinHash: await bcrypt.hash(pin, 10) },
+  });
+  return { portalToken: client.portalToken!, pin };
+}
+
+const BAD_LOGIN = () => new AppError(401, "BAD_CREDENTIALS", "Wrong phone number or code.");
+
+/** Phone + code → the client's link token. Uses the same limit on wrong attempts as the staff login. */
+export async function portalLogin(phone: string, pin: string, ip: string) {
+  const key = `client:${phone}`;
+  const wait = loginLimiter.retryAfter(ip, key);
+  if (wait > 0) throw new AppError(429, "TOO_MANY_ATTEMPTS", `Too many wrong codes. Try again in ${Math.ceil(wait / 60)} min.`);
+  const client = await prisma.client.findUnique({ where: { phone } });
+  const ok = client && !client.anonymizedAt && client.portalToken && client.portalPinHash && (await bcrypt.compare(pin, client.portalPinHash));
+  if (!client || !ok) {
+    loginLimiter.fail(ip, key);
+    throw BAD_LOGIN();
+  }
+  loginLimiter.succeed(ip, key);
+  return { token: client.portalToken! };
+}
+
+/** Phone and code of the demo client, for the button on the login page (never in production). */
+export async function demoLogin() {
+  if (config.isProduction) return null;
+  const client = await prisma.client.findUnique({ where: { portalToken: DEMO_TOKEN } });
+  return client ? { phone: client.phone, pin: DEMO_PIN } : null;
 }
 
 const INVALID_LINK = () => new AppError(404, "INVALID_LINK", "This link is not valid any more. Ask the studio for a new one.");

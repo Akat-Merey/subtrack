@@ -379,7 +379,8 @@ async function main() {
     orderBy: { sessionsUsed: "asc" },
   });
   if (demoPass) {
-    await prisma.client.update({ where: { id: demoPass.clientId }, data: { portalToken: "demo-client-link" } });
+    // demo login for the client app: link /my/demo-client-link, or this phone + code 123456
+    await prisma.client.update({ where: { id: demoPass.clientId }, data: { portalToken: "demo-client-link", portalPinHash: await bcrypt.hash("123456", 10) } });
     const upcoming = await prisma.classSession.findMany({ where: { startsAt: { gt: now } }, orderBy: { startsAt: "asc" }, take: 6 });
     for (const s of [upcoming[1], upcoming[4]].filter(Boolean)) {
       await prisma.booking.create({ data: { clientId: demoPass.clientId, sessionId: s.id } });
